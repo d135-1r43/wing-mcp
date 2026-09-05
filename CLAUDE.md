@@ -21,6 +21,18 @@ Common ones: ✨ feature · 🐛 bugfix · ♻️ refactor · 📝 docs · ✅ t
 
 Use the emoji character itself, not the `:shortcode:` form.
 
+### Code formatting — enforced by the build
+
+`formatter-maven-plugin` runs `validate` in the `validate` phase, so an unformatted file fails
+`./mvnw package` (and CI). The Eclipse profile lives in `formatter/java.xml`, copied from the
+sn0rt project so both repos share one style.
+
+Reformat before committing:
+
+```
+./mvnw formatter:format
+```
+
 ## Notes
 
 - `doc/*.pdf` (the WING Remote Protocols reference) is git-ignored — keep it local, never commit it.
