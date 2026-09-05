@@ -1,6 +1,7 @@
 package net.herhoffer.wing.mcp.send;
 
 import net.herhoffer.wing.mcp.console.Desk;
+import net.herhoffer.wing.schema.SchemaCache;
 import net.herhoffer.wing.mcp.console.ScriptedWingClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +26,7 @@ class SendToolsTest
 	void setUp()
 	{
 		console = new ScriptedWingClient();
-		tools = new SendTools(new Desk(console));
+		tools = new SendTools(new Desk(console, new SchemaCache(console)));
 	}
 
 	private void send(int channel, int bus, boolean on, String level, String mode)

@@ -1,6 +1,7 @@
 package net.herhoffer.wing.mcp.patch;
 
 import net.herhoffer.wing.mcp.console.Desk;
+import net.herhoffer.wing.schema.SchemaCache;
 import net.herhoffer.wing.mcp.console.ScriptedWingClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +26,7 @@ class PatchToolsTest
 	void setUp()
 	{
 		console = new ScriptedWingClient();
-		tools = new PatchTools(new Desk(console));
+		tools = new PatchTools(new Desk(console, new SchemaCache(console)));
 	}
 
 	private void patched(int channel, String group, int socket)

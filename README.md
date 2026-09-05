@@ -86,6 +86,19 @@ shows that socket's labels rather than the ones that were there before — on a 
 something a previous show left behind. Label after patching, not before. `set_patch` reports what the
 strip shows once it has moved.
 
+## The console validates itself
+
+Every write is checked against the console's own description of the parameter before it is sent — the
+desk can be asked what it accepts, and it is more accurate than the manual:
+
+```
+/io/in/LCL/1/g: g runs -2.50 to 45 dB on this console, so -3 would be silently clamped
+/ch/2/dyn/mdl: mdl accepts GATE, DUCK, E88, ... — not "WOBBLE"
+```
+
+The manual gives that preamp as -3..45.5 dB. This Compact's local inputs say -2.5..45.0. Without the
+check, -3 dB is accepted, clamped in silence, and nobody finds out.
+
 ## Preamp gain
 
 Gain is stepped and clamped by the console, and each input type differs. A WING Compact's local

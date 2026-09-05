@@ -83,9 +83,11 @@ Claude (MCP client)
   in-flight exchange keeps address correlation unambiguous.
 
 ### 4.2 Schema cache
-- On startup (lazy on first tool call): crawl tree with `?` requests → types, ranges, enums, read-only flags.
-- Persisted to local JSON; invalidated on firmware version change (from discovery reply).
-- Used for: pre-send validation, `wing://schema` resource, value coercion.
+- **Built.** Lazy per node, on first use: a `,s ?` request → wire type, range, unit, enum options, read-only flag. Cached in memory; `forget(node)` for when a node's shape changes (C19: a dynamics model decides which parameters exist).
+- Used for pre-send validation in `Desk`: an out-of-range value or a wrong wire type is refused with the console's own wording rather than silently clamped (C14) or ignored (C20).
+- The desk beats the manual where they disagree, and they do: the manual gives a channel preamp as -3..45.5 dB, a Compact's local inputs describe -2.5..45.0 in 20 steps.
+- A console that will not describe a node is not an error — nothing is validated and the work proceeds.
+- Not yet: persistence to JSON, invalidation on firmware change, a `wing://schema` resource.
 
 ### 4.3 Subscription/keepalive
 - `@Scheduled(every = "8s")` renewal of OSC subscription (`/*S~`) while any watch is active.

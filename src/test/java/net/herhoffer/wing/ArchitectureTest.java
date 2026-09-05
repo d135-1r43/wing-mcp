@@ -91,6 +91,17 @@ class ArchitectureTest
 	}
 
 	@Test
+	@DisplayName("the schema layer describes parameters and knows nothing of tools")
+	void schemaLayerDoesNotDependOnTheMcpSurface()
+	{
+		ArchRule rule = noClasses().that().resideInAPackage("..schema..").should().dependOnClassesThat()
+			.resideInAnyPackage("..mcp..", "..osc..")
+			.because("what the console says about itself is independent of who is asking");
+
+		rule.check(PRODUCTION_CLASSES);
+	}
+
+	@Test
 	@DisplayName("the MCP layer never speaks OSC directly")
 	void mcpLayerGoesThroughTheTransport()
 	{

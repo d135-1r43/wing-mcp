@@ -1,6 +1,7 @@
 package net.herhoffer.wing.mcp.channel;
 
 import net.herhoffer.wing.mcp.console.Desk;
+import net.herhoffer.wing.schema.SchemaCache;
 import net.herhoffer.wing.mcp.console.ScriptedWingClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +26,7 @@ class ChannelToolsTest
 	void setUp()
 	{
 		console = new ScriptedWingClient();
-		tools = new ChannelTools(new Desk(console));
+		tools = new ChannelTools(new Desk(console, new SchemaCache(console)));
 	}
 
 	/**

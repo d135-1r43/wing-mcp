@@ -15,6 +15,8 @@ net.herhoffer.wing.mcp        tools, resources, prompts — MCP surface only
   │   patch, raw
   └── console                 Desk, Change, Outcome, InputSource, WingColour — shared
         ↓
+net.herhoffer.wing.schema     what the console says its parameters are — types, ranges, options
+        ↓
 net.herhoffer.wing.transport  WingClient, sockets, retries, subscription keepalive
         ↓
 net.herhoffer.wing.osc        wire format: OscMessage, OscCodec, OscType — plain Java
@@ -122,6 +124,18 @@ each parameter's type, range and enum values:
 
 That is per-desk truth, better than the manual where they disagree. It is also the basis for the
 schema cache when that gets built.
+
+### Validate against the desk, not against the manual
+
+`SchemaCache` reads the console's own `?` descriptions and `Desk` checks every write against them, so
+an out-of-range value or the wrong wire type is refused with the desk's wording rather than silently
+clamped or ignored. It found a real one: the manual gives a channel preamp as -3..45.5 dB, and this
+Compact's local inputs describe themselves as -2.5..45.0.
+
+Tool-level constants stay as a coarse, protocol-wide bound — they fail fast and offline, and a stage
+box may be wider than a local input. The schema narrows that to the desk actually plugged in. When the
+console will not describe something, nothing is checked; validation is a courtesy, and a courtesy that
+fails must not stop the work.
 
 ### Ask the node what it has before writing to it
 

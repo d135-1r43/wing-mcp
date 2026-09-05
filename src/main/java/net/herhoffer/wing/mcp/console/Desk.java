@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.List;
 
+import net.herhoffer.wing.schema.SchemaCache;
 import net.herhoffer.wing.transport.WingClient;
 import net.herhoffer.wing.transport.WingConsoleException;
 import net.herhoffer.wing.transport.WingReading;
@@ -44,10 +45,13 @@ public class Desk
 	 */
 	private final WingClient wing;
 
+	private final SchemaCache schema;
+
 	@Inject
-	public Desk(WingClient wing)
+	public Desk(WingClient wing, SchemaCache schema)
 	{
 		this.wing = wing;
+		this.schema = schema;
 	}
 
 	public WingReading read(String address)
@@ -70,6 +74,7 @@ public class Desk
 
 	public void write(String address, WingValue value)
 	{
+		refuseWhatTheConsoleWouldNotTake(address, value);
 		try
 		{
 			wing.set(address, value);
@@ -94,6 +99,15 @@ public class Desk
 	 */
 	public List<Outcome> apply(List<Change> changes)
 	{
+		// Ask the console what it accepts before sending anything: it clamps
+		// silently, and it ignores a
+		// value of the wrong wire type without a word. Both are refused here
+		// with the desk's own range.
+		for (Change change : changes)
+		{
+			refuseWhatTheConsoleWouldNotTake(change.address(), change.value());
+		}
+
 		List<Outcome> outcomes = new ArrayList<>(changes.size());
 		for (Change change : changes)
 		{
@@ -132,6 +146,23 @@ public class Desk
 				&& Math.abs(got.value() - wanted.value()) <= Math.max(ABSOLUTE_TOLERANCE,
 					RELATIVE_TOLERANCE * Math.abs(wanted.value()));
 		};
+	}
+
+	/**
+	 * Refuses a value the console would not take.
+	 * <p>
+	 * It clamps a number outside its range without a word, and ignores a value
+	 * of the wrong wire type entirely, so both are caught here against the
+	 * desk's own description rather than discovered later as a setting nobody
+	 * asked for. When the console will not describe the parameter, nothing is
+	 * checked: validation is a courtesy, and a courtesy that fails should not
+	 * stop the work.
+	 */
+	private void refuseWhatTheConsoleWouldNotTake(String address, WingValue value)
+	{
+		schema.of(address).flatMap(parameter -> parameter.reject(value)).ifPresent(complaint -> {
+			throw new ToolCallException(address + ": " + complaint);
+		});
 	}
 
 	/** Which parameters a node currently exposes, by name. */
