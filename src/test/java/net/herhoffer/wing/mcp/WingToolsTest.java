@@ -29,14 +29,14 @@ import io.quarkiverse.mcp.server.ToolCallException;
  */
 class WingToolsTest
 {
-	private ScriptedClient console;
+	private ScriptedWingClient console;
 
 	private WingTools tools;
 
 	@BeforeEach
 	void setUp()
 	{
-		console = new ScriptedClient();
+		console = new ScriptedWingClient();
 		tools = new WingTools();
 		tools.wing = console;
 	}
@@ -55,13 +55,24 @@ class WingToolsTest
 	{
 		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-10.5", WingValue.of(-10.5f), 0.5975f));
 
-		assertEquals("/ch/1/fdr = -10.5 (value -10.5, raw 0.5975)", tools.wingGet("/ch/1/fdr"));
+		// The display text already is the value here, so repeating it would be
+		// noise.
+		assertEquals("/ch/1/fdr = -10.5 (raw 0.5975)", tools.wingGet("/ch/1/fdr"));
+	}
+
+	@Test
+	@DisplayName("the typed value is shown when the console's display form hides it, like -oo for -144 dB")
+	void showsTheValueBehindADisplayForm()
+	{
+		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-oo", WingValue.of(-144.0f), 0.0f));
+
+		assertEquals("/ch/1/fdr = -oo (value -144.0, raw 0.0000)", tools.wingGet("/ch/1/fdr"));
 	}
 
 	@Test
 	void writeReportsTheChangeItConfirmedByReadingBack()
 	{
-		console.state.put("/ch/40/name", reading("/ch/40/name", ""));
+		console.state.put("/ch/40/name", ScriptedWingClient.reading("/ch/40/name", ""));
 
 		String result = tools.wingSet("/ch/40/name", "Talkback", null);
 
@@ -73,7 +84,7 @@ class WingToolsTest
 	@DisplayName("a write the console silently ignored is reported as not applied, not as success")
 	void writeThatDidNotLandIsReportedHonestly()
 	{
-		console.state.put("/ch/40/name", reading("/ch/40/name", "Unchanged"));
+		console.state.put("/ch/40/name", ScriptedWingClient.reading("/ch/40/name", "Unchanged"));
 		console.ignoreWrites = true;
 
 		String result = tools.wingSet("/ch/40/name", "Talkback", null);
@@ -86,7 +97,7 @@ class WingToolsTest
 	@DisplayName("writing the value a parameter already holds is success, not a failed write")
 	void noOpWriteIsReportedAsSuchNotAsAFailure()
 	{
-		console.state.put("/ch/1/clink", reading("/ch/1/clink", "1"));
+		console.state.put("/ch/1/clink", ScriptedWingClient.reading("/ch/1/clink", "1"));
 		console.ignoreWrites = true;
 
 		String result = tools.wingSet("/ch/1/clink", "1", null);
@@ -99,7 +110,7 @@ class WingToolsTest
 	@DisplayName("the console's own formatting does not turn a no-op into a false failure")
 	void noOpIsRecognisedAcrossNumericFormatting()
 	{
-		console.state.put("/ch/1/fdr", reading("/ch/1/fdr", "-10.0"));
+		console.state.put("/ch/1/fdr", ScriptedWingClient.reading("/ch/1/fdr", "-10.0"));
 		console.ignoreWrites = true;
 
 		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null).contains("already"));
@@ -151,7 +162,7 @@ class WingToolsTest
 	@Test
 	void guardedAddressesGoThroughOnceConfirmed()
 	{
-		console.state.put("/main/1/fdr", reading("/main/1/fdr", "-oo"));
+		console.state.put("/main/1/fdr", ScriptedWingClient.reading("/main/1/fdr", "-oo"));
 
 		tools.wingSet("/main/1/fdr", "-10", true);
 
@@ -161,7 +172,7 @@ class WingToolsTest
 	@Test
 	void channelWritesNeedNoConfirmation()
 	{
-		console.state.put("/ch/1/fdr", reading("/ch/1/fdr", "-oo"));
+		console.state.put("/ch/1/fdr", ScriptedWingClient.reading("/ch/1/fdr", "-oo"));
 
 		tools.wingSet("/ch/1/fdr", "-10", null);
 
@@ -196,66 +207,5 @@ class WingToolsTest
 		assertThrows(ToolCallException.class, () -> tools.wingGet(""));
 		assertThrows(ToolCallException.class, () -> tools.wingGet("ch/1/name"));
 		assertThrows(ToolCallException.class, () -> tools.wingSet("/ch/1/name", null, null));
-	}
-
-	private static WingReading reading(String address, String text)
-	{
-		return new WingReading(address, text, WingValue.of(text), null);
-	}
-
-	/**
-	 * A WingClient that remembers what it was told, so a test can assert on it.
-	 */
-	private static final class ScriptedClient implements WingClient
-	{
-		private final Map<String, WingReading> state = new HashMap<>();
-
-		private final List<String> writes = new ArrayList<>();
-
-		private boolean ignoreWrites;
-
-		private boolean timeout;
-
-		private String fault;
-
-		@Override
-		public WingReading get(String address)
-		{
-			if (timeout)
-			{
-				throw new WingTimeoutException(address, 2, 500);
-			}
-			if (fault != null)
-			{
-				throw new WingConsoleException(address, fault);
-			}
-			WingReading reading = state.get(address);
-			if (reading == null)
-			{
-				throw new WingConsoleException(address, "NODE NOT FOUND");
-			}
-			return reading;
-		}
-
-		@Override
-		public void set(String address, WingValue value)
-		{
-			writes.add(address + "=" + value);
-			if (!ignoreWrites)
-			{
-				state.put(address, reading(address, value.asText()));
-			}
-		}
-
-		@Override
-		public String dump(String node)
-		{
-			throw new UnsupportedOperationException("not used by these tools yet");
-		}
-
-		@Override
-		public void close()
-		{
-		}
 	}
 }

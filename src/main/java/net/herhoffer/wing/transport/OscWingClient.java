@@ -126,8 +126,8 @@ public final class OscWingClient implements WingClient
 			case ",s" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.stringAt(0)), null);
 			case ",sff" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.floatAt(2)),
 				reply.floatAt(1));
-			case ",sfi" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.intAt(2)),
-				reply.floatAt(1));
+			case ",sfi" -> new WingReading(address, reply.stringAt(0),
+				WingValue.of(intValueOf(reply.stringAt(0), reply.intAt(2))), reply.floatAt(1));
 			default -> throw new WingException("Unexpected reply shape for " + address + ": " + reply
 				+ "; expected ,s or ,sff or ,sfi");
 		};
@@ -256,6 +256,28 @@ public final class OscWingClient implements WingClient
 				continue;
 			}
 			LOG.tracef("Skipping unrelated packet %s while waiting for %s", reply.address(), address);
+		}
+	}
+
+	/**
+	 * The actual value of an {@code ,sfi} parameter.
+	 * <p>
+	 * The third element is not the value: it is a zero-based ordinal within the
+	 * parameter's range. Verified on hardware — {@code /ch/1/in/conn/in} of
+	 * socket 1 reports 0, {@code col} of colour 1 reports 0, while {@code mute}
+	 * and {@code icon}, whose ranges start at zero, happen to agree. The
+	 * display text carries the real value, so trust that and keep the ordinal
+	 * only as a fallback for a text we cannot parse.
+	 */
+	private static int intValueOf(String text, int ordinal)
+	{
+		try
+		{
+			return Integer.parseInt(text.trim());
+		}
+		catch (NumberFormatException notANumber)
+		{
+			return ordinal;
 		}
 	}
 

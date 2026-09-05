@@ -1,0 +1,127 @@
+package net.herhoffer.wing.mcp;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.herhoffer.wing.transport.WingClient;
+import net.herhoffer.wing.transport.WingConsoleException;
+import net.herhoffer.wing.transport.WingReading;
+import net.herhoffer.wing.transport.WingTimeoutException;
+import net.herhoffer.wing.transport.WingValue;
+
+/**
+ * A {@link WingClient} that remembers what it was told, so a tool test can
+ * assert on it.
+ * <p>
+ * The tools are tested against this rather than a socket: at this layer the
+ * question is what the model is told and what it is stopped from doing. The
+ * datagram behaviour underneath has its own tests against a real fake console.
+ */
+final class ScriptedWingClient implements WingClient
+{
+	final Map<String, WingReading> state = new HashMap<>();
+
+	final List<String> writes = new ArrayList<>();
+
+	/**
+	 * Read-only console fields that follow another address, the way $name
+	 * follows its source.
+	 */
+	private final Map<String, String> mirrors = new HashMap<>();
+
+	boolean ignoreWrites;
+
+	/** Swallow this many upcoming writes, the way UDP loses a datagram. */
+	int dropWrites;
+
+	boolean timeout;
+
+	String fault;
+
+	/**
+	 * Makes {@code alias} report whatever {@code target} holds, like
+	 * /ch/N/$name and its source.
+	 */
+	void mirror(String alias, String target)
+	{
+		mirrors.put(alias, target);
+	}
+
+	static WingReading reading(String address, String text)
+	{
+		return new WingReading(address, text, WingValue.of(text), null);
+	}
+
+	/**
+	 * Seeds a numeric parameter, which the console reports as display text plus
+	 * a typed value.
+	 */
+	void putInt(String address, int value)
+	{
+		state.put(address, new WingReading(address, Integer.toString(value), WingValue.of(value), 0.0f));
+	}
+
+	@Override
+	public WingReading get(String address)
+	{
+		if (timeout)
+		{
+			throw new WingTimeoutException(address, 2, 500);
+		}
+		if (fault != null)
+		{
+			throw new WingConsoleException(address, fault);
+		}
+		String mirrored = mirrors.get(address);
+		if (mirrored != null)
+		{
+			return reading(address, state.containsKey(mirrored) ? state.get(mirrored).text() : "");
+		}
+		WingReading reading = state.get(address);
+		if (reading == null)
+		{
+			throw new WingConsoleException(address, "NODE NOT FOUND");
+		}
+		return reading;
+	}
+
+	@Override
+	public void set(String address, WingValue value)
+	{
+		writes.add(address + "=" + value);
+		if (dropWrites > 0)
+		{
+			dropWrites--;
+			return;
+		}
+		if (!ignoreWrites)
+		{
+			// Keep the value's own type: the console reports an int as an int,
+			// not as text. Names get
+			// truncated at 16 characters, the way the real console does.
+			WingValue stored = value instanceof WingValue.TextValue text && address.endsWith("/name")
+				? WingValue.of(truncate(text.value()))
+				: value;
+			state.put(address, new WingReading(address, stored.toString(), stored,
+				stored instanceof WingValue.TextValue ? null : 0.0f));
+		}
+	}
+
+	private static String truncate(String name)
+	{
+		return name.length() <= 16 ? name : name.substring(0, 16);
+	}
+
+	@Override
+	public String dump(String node)
+	{
+		throw new UnsupportedOperationException("not used by these tools yet");
+	}
+
+	@Override
+	public void close()
+	{
+	}
+}

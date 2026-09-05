@@ -197,6 +197,29 @@ class OscWingClientTest
 	}
 
 	@Test
+	@DisplayName("an int's value comes from the display text, not the zero-based ordinal on the wire")
+	void readsIntegersFromTheDisplayTextNotTheOrdinal()
+	{
+		// The console sends colour 1 as ordinal 0: the third element counts
+		// from the range's start.
+		console.replyWithInt("/ch/1/col", "1", 0.0f, 0);
+
+		WingReading reading = client.get("/ch/1/col");
+
+		assertEquals(1, reading.asInt(), "colour 1 must not read back as 0");
+		assertEquals("1", reading.text());
+	}
+
+	@Test
+	@DisplayName("an unparseable display text falls back to the wire value")
+	void fallsBackToTheWireValueWhenTheTextIsNotANumber()
+	{
+		console.replyWithInt("/ch/1/odd", "n/a", 0.0f, 7);
+
+		assertEquals(7, client.get("/ch/1/odd").asInt());
+	}
+
+	@Test
 	@DisplayName("a reply shape the protocol does not define is refused, not guessed at")
 	void rejectsUnknownReplyShapes()
 	{

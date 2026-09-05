@@ -58,9 +58,14 @@ public class WingTools
 		WingReading reading = read(requireAddress(address));
 		// Locale.ROOT: this text goes to a model, and a decimal comma would
 		// read as a list separator.
+		// The typed value is only worth printing when it says something the
+		// display text does not —
+		// a fader reads "-oo" for -144.0 dB, but an int's text and value are
+		// the same number.
+		String value = reading.value().toString().equals(reading.text()) ? "" : "value %s, ".formatted(reading.value());
 		return reading.normalised()
-			.map(raw -> String.format(Locale.ROOT, "%s = %s (value %s, raw %.4f)", reading.address(),
-				reading.text(), reading.value(), raw))
+			.map(raw -> String.format(Locale.ROOT, "%s = %s (%sraw %.4f)", reading.address(), reading.text(),
+				value, raw))
 			.orElse("%s = %s".formatted(reading.address(), reading.text()));
 	}
 

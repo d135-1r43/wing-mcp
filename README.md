@@ -4,8 +4,9 @@ An MCP server that exposes a Behringer WING Compact to LLM clients over OSC/UDP,
 set up by asking for it. See [`spec.md`](spec.md) for the design and [`CLAUDE.md`](CLAUDE.md) for the
 conventions this repo follows.
 
-Status: the protocol layer, the transport and the tier-1 tools work against real hardware. The
-semantic tools, templates and scene recall are not built yet.
+Status: labelling a channel list works against real hardware, on top of the protocol layer, the
+transport and the tier-1 escape-hatch tools. Gain, fader and patching, templates and scene recall are
+not built yet.
 
 ## Build
 
@@ -42,8 +43,8 @@ claude mcp add wing -- java -jar /Users/markus/git/wing-mcp/target/quarkus-app/q
 
 Then ask for what you want:
 
-> read the name of channel 40
-> name channel 40 "Talkback"
+> channels 1-8 are Kick, Snare, HiHat, Tom 1, Tom 2, OH L, OH R, Bass — drums in colour 3, bass in 7
+> what's patched to channel 12?
 
 ## Tools
 
@@ -51,6 +52,7 @@ Then ask for what you want:
 |------|--------------|
 | `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
 | `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
+| `label_channels` | Names and colours a whole channel list in one call. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 
 These are the escape hatch, not the ergonomic surface — semantic tools (`set_channel`,
 `recall_scene`, `apply_input_template`) come next.

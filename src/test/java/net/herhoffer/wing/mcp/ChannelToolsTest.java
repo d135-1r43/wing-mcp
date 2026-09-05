@@ -1,0 +1,207 @@
+package net.herhoffer.wing.mcp;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import io.quarkiverse.mcp.server.ToolCallException;
+
+class ChannelToolsTest
+{
+	private ScriptedWingClient console;
+
+	private ChannelTools tools;
+
+	@BeforeEach
+	void setUp()
+	{
+		console = new ScriptedWingClient();
+		tools = new ChannelTools();
+		tools.wing = console;
+	}
+
+	/**
+	 * Wires up a channel patched to a source, the way a console with inputs
+	 * connected looks.
+	 */
+	private void patch(int channel, String group, int socket)
+	{
+		console.state.put("/ch/" + channel + "/in/conn/grp",
+			ScriptedWingClient.reading("/ch/" + channel + "/in/conn/grp", group));
+		console.putInt("/ch/" + channel + "/in/conn/in", socket);
+		console.state.put("/ch/" + channel + "/$name",
+			ScriptedWingClient.reading("/ch/" + channel + "/$name", ""));
+		console.putInt("/ch/" + channel + "/$col", 1);
+	}
+
+	/**
+	 * The strip mirrors the source, so a source write shows up in $name and
+	 * $col.
+	 */
+	private void linkStripToSource(int channel, String group, int socket)
+	{
+		String source = "/io/in/" + group + "/" + socket;
+		console.state.put(source + "/name", ScriptedWingClient.reading(source + "/name", ""));
+		console.state.put(source + "/col", ScriptedWingClient.reading(source + "/col", "1"));
+		console.mirror("/ch/" + channel + "/$name", source + "/name");
+		console.mirror("/ch/" + channel + "/$col", source + "/col");
+	}
+
+	@Test
+	@DisplayName("a name lands on the patched source, not on the channel")
+	void labelsTheSource()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+
+		assertEquals(List.of("/io/in/LCL/1/name=Kick"), console.writes);
+		assertTrue(report.contains("\"Kick\""), report);
+	}
+
+	@Test
+	void labelsAWholeListInOneCall()
+	{
+		for (int channel = 1; channel <= 3; channel++)
+		{
+			patch(channel, "LCL", channel);
+			linkStripToSource(channel, "LCL", channel);
+		}
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 3, null),
+			new ChannelLabel(2, "Snare", 3, null), new ChannelLabel(3, "HiHat", 3, null)), false);
+
+		assertEquals(List.of("/io/in/LCL/1/name=Kick", "/io/in/LCL/1/col=3", "/io/in/LCL/2/name=Snare",
+			"/io/in/LCL/2/col=3", "/io/in/LCL/3/name=HiHat", "/io/in/LCL/3/col=3"), console.writes);
+		assertEquals(3, report.lines().count());
+	}
+
+	@Test
+	@DisplayName("a source patched from a stage box is addressed in its own group")
+	void followsTheChannelToWhereverItIsPatched()
+	{
+		patch(12, "A", 7);
+		linkStripToSource(12, "A", 7);
+
+		tools.labelChannels(List.of(new ChannelLabel(12, "Bass", null, null)), false);
+
+		assertEquals(List.of("/io/in/A/7/name=Bass"), console.writes);
+	}
+
+	@Test
+	@DisplayName("an unpatched channel is labelled on the channel and says so")
+	void labelsUnpatchedChannelsOnTheChannelItself()
+	{
+		patch(9, "OFF", 0);
+		console.state.put("/ch/9/name", ScriptedWingClient.reading("/ch/9/name", ""));
+		console.putInt("/ch/9/col", 1);
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(9, "Spare", null, null)), false);
+
+		assertEquals(List.of("/ch/9/name=Spare"), console.writes);
+		assertTrue(report.contains("nothing patched"), report);
+	}
+
+	@Test
+	@DisplayName("a label that did not reach the strip is reported, not glossed over")
+	void reportsALabelThatDidNotLand()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+		console.ignoreWrites = true;
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+
+		assertTrue(report.contains("not taking the write"), report);
+		assertEquals(3, console.writes.size(), "it should have retried before giving up");
+	}
+
+	@Test
+	@DisplayName("the console truncates at 16 characters, and the read-back is compared against that")
+	void comparesAgainstWhatTheConsoleWillKeep()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+
+		String report = tools.labelChannels(
+			List.of(new ChannelLabel(1, "A very long channel name", null, null)), false);
+
+		assertTrue(!report.contains("not taking"), report);
+	}
+
+	@Test
+	@DisplayName("a lost datagram is retried until the strip shows the label")
+	void retriesAWriteThatDidNotArrive()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+		console.dropWrites = 1;
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+
+		assertTrue(report.contains("\"Kick\""), report);
+		assertTrue(report.contains("took 2 attempts"), report);
+	}
+
+	@Test
+	void dryRunTouchesNothing()
+	{
+		patch(1, "LCL", 1);
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 3, null)), true);
+
+		assertEquals(List.of(), console.writes);
+		assertTrue(report.contains("would set /io/in/LCL/1/name = \"Kick\""), report);
+		assertTrue(report.contains("colour 3"), report);
+	}
+
+	@Test
+	@DisplayName("out-of-range colours are refused rather than sent, because the console clamps silently")
+	void refusesValuesTheConsoleWouldSilentlyClamp()
+	{
+		ToolCallException thrown = assertThrows(ToolCallException.class,
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 99, null)), false));
+
+		assertTrue(thrown.getMessage().contains("1-18"), thrown.getMessage());
+		assertEquals(List.of(), console.writes);
+	}
+
+	@Test
+	void refusesChannelsAndIconsOutOfRange()
+	{
+		assertThrows(ToolCallException.class,
+			() -> tools.labelChannels(List.of(new ChannelLabel(41, "Kick", null, null)), false));
+		assertThrows(ToolCallException.class,
+			() -> tools.labelChannels(List.of(new ChannelLabel(0, "Kick", null, null)), false));
+		assertThrows(ToolCallException.class,
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, 1000)), false));
+	}
+
+	@Test
+	@DisplayName("the whole list is validated before anything is written")
+	void validatesTheWholeListFirst()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+
+		assertThrows(ToolCallException.class, () -> tools.labelChannels(
+			List.of(new ChannelLabel(1, "Kick", null, null), new ChannelLabel(99, "Snare", null, null)),
+			false));
+
+		assertEquals(List.of(), console.writes, "a bad line must not leave the desk half-labelled");
+	}
+
+	@Test
+	void refusesAnEmptyList()
+	{
+		assertThrows(ToolCallException.class, () -> tools.labelChannels(List.of(), false));
+		assertThrows(ToolCallException.class, () -> tools.labelChannels(null, false));
+	}
+}
