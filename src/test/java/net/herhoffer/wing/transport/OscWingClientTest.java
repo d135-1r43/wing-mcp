@@ -185,15 +185,21 @@ class OscWingClientTest
 	@DisplayName("a late reply to a timed-out read is not returned as the answer to the next one")
 	void doesNotConfuseAStaleReplyWithTheNextAnswer()
 	{
-		// The first read times out; its answer arrives afterwards and sits in
-		// the client's receive buffer.
-		console.replyWithText("/ch/1/name", "Late").replyAfter(SHORT_TIMEOUT.toMillis() * 3);
-		assertThrows(WingTimeoutException.class, () -> client.get("/ch/1/name"));
-		console.awaitRepliesSent(1);
+		// One attempt only: a retry would leave a second slow request queued at
+		// the console, which
+		// would still be sleeping when the next read arrives and starve it.
+		try (OscWingClient single = new OscWingClient(console.endpoint(), SHORT_TIMEOUT, 1))
+		{
+			// The first read times out; its answer arrives afterwards and sits
+			// in the receive buffer.
+			console.replyWithText("/ch/1/name", "Late").replyAfter(SHORT_TIMEOUT.toMillis() * 3);
+			assertThrows(WingTimeoutException.class, () -> single.get("/ch/1/name"));
+			console.awaitRepliesSent(1);
 
-		console.replyAfter(0).replyWithText("/ch/2/name", "Fresh");
+			console.replyAfter(0).replyWithText("/ch/2/name", "Fresh");
 
-		assertEquals("Fresh", client.get("/ch/2/name").asText());
+			assertEquals("Fresh", single.get("/ch/2/name").asText());
+		}
 	}
 
 	@Test
