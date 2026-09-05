@@ -71,17 +71,6 @@ class ArchitectureTest
 	}
 
 	@Test
-	@DisplayName("templates are a leaf: plain data and files, nothing about the console")
-	void templateLayerDependsOnNothingOfOurs()
-	{
-		ArchRule rule = noClasses().that().resideInAPackage("..template..").should().dependOnClassesThat()
-			.resideInAnyPackage("..osc..", "..transport..", "..mcp..")
-			.because("a saved input list is data; it must not know how the console is spoken to");
-
-		rule.check(PRODUCTION_CLASSES);
-	}
-
-	@Test
 	@DisplayName("the MCP layer never speaks OSC directly")
 	void mcpLayerGoesThroughTheTransport()
 	{

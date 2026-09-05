@@ -46,4 +46,3 @@ nb-configuration.xml
 
 # Reference docs (large, not redistributable — see spec.md §3)
 doc/*.pdf
-templates/

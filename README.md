@@ -4,9 +4,12 @@ An MCP server that exposes a Behringer WING Compact to LLM clients over OSC/UDP,
 set up by asking for it. See [`spec.md`](spec.md) for the design and [`CLAUDE.md`](CLAUDE.md) for the
 conventions this repo follows.
 
-Status: labelling a channel list, reading it back and saving/applying band templates all work against
-real hardware, on top of the protocol layer, the transport and the tier-1 escape-hatch tools. Gain,
-fader and patching, template diffing and scene recall are not built yet.
+Status: labelling a channel list and reading it back work against real hardware, on top of the
+protocol layer, the transport and the tier-1 escape-hatch tools. Preamp setup (gain, phantom),
+patching and scene recall are not built yet.
+
+This server configures the live console. Saving and recalling setups is the desk's job — scenes and
+SAVE — not this server's.
 
 ## Build
 
@@ -26,7 +29,6 @@ wing.ip=192.168.178.84   # the console; a DHCP reservation or static IP is stron
 wing.osc.port=2223       # fixed by the protocol
 wing.timeout=500ms       # per attempt
 wing.attempts=2          # one retry, because UDP drops
-wing.templates.dir=./templates   # where band templates are kept, one JSON file each
 ```
 
 Only `wing.ip` differs between the home LAN and a venue's isolated console network. Override without
@@ -48,8 +50,6 @@ Then ask for what you want:
 > read me the input list
 > what's patched to channel 12?
 > is anything muted?
-> save this as Rockband B
-> set up for Rockband B
 
 ## Colours
 
@@ -75,14 +75,11 @@ pale pink (17).
 |------|--------------|
 | `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
 | `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
-| `save_template` | Saves the input list on the desk under a name, as JSON on this machine. Read-only. |
-| `apply_template` | Puts a saved list back — names, colours, icons — verified per channel. Never repatches, never touches gain, fader or mute. |
-| `list_templates` | Lists what has been saved. |
 | `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
 | `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 
 These are the escape hatch, not the ergonomic surface — semantic tools (`set_channel`,
-`recall_scene`, `apply_input_template`) come next.
+`recall_scene`, preamp gain and phantom) come next.
 
 Neither tool can save a scene or a show: the remote protocol only recalls them. To keep a change,
 press SAVE on the console.

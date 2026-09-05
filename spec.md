@@ -2,7 +2,9 @@
 
 ## 1. Purpose
 
-MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Code) for AI-driven console configuration: channel setup, routing, sends, show/scene control. Primary use case: fast, consistent multi-band changeover setup (fixed input list, per-band templates).
+MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Code) for AI-driven console configuration: channel setup, routing, sends, scene recall. Primary use case: setting the desk up by describing it — "channels 1-8 are Kick, Snare, HiHat, ... drums in red" — instead of touching forty screens at a changeover.
+
+The server configures the **live console**. Saving and recalling setups is the console's job: scenes and shows live on the desk, created and saved there by the operator. This server does not keep a shadow copy of anyone's show.
 
 ## 2. Scope
 
@@ -11,10 +13,11 @@ MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Co
 - Semantic tools for channel setup, routing, sends, mute groups
 - Scene *recall* and show state (read-only + navigation)
 - Schema discovery and validation
-- Band template storage and replay (server-side JSON)
+- Reading live state back, so a setup can be checked without walking to the surface
 
 ### Out of scope
-- Scene/show *creation* on the console — not supported by the remote protocol (recall only). Workaround: server-side templates, console SAVE pressed manually.
+- Scene/show *creation* on the console — not supported by the remote protocol (recall only). Persisting a setup is done on the desk: press SAVE, or store a scene.
+- Storing setups on this server. Saving and recalling belongs to the console; a server-side copy would be a second, weaker filing system that only works when this laptop is present.
 - Metering (needs native TCP; v2)
 - Audio, WING-LIVE, firmware management
 - REST/HTTP surface (stdio transport only in v1)
@@ -55,7 +58,6 @@ Claude (MCP client)
 │  @Tool / @Resource layer         │
 │  ├─ Semantic tools (validated)   │
 │  ├─ Low-level escape hatch       │
-│  ├─ Template engine (JSON)       │
 │  ├─ SchemaCache (from ? crawl)   │
 │  └─ WingClient (interface)       │
 │      └─ OscWingClient (v1)       │
@@ -100,7 +102,6 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 
 | Tool | Purpose |
 |------|---------|
-| `save_template` / `apply_template` / `list_templates` | **Built.** Server-side JSON keyed by channel number; apply goes through the verified, retrying labelling path and never repatches. Template names are allowlisted, since they become file names and arrive from a model |
 | `read_channels` | **Built.** Reads the input list back — source, `$name`, `$col`, fader, mute — filtered to named channels, since every channel ships patched. Reads the name first so a skipped channel costs one round trip, not five |
 | `label_channels` | **Built.** Names and colours a whole channel list in one call; writes to each channel's patched source, verifies against `/ch/N/$name`, retries lost datagrams, `dry_run` shows the plan. Touches nothing audible |
 | `set_channel` | Name, color, icon → written to the **source** (`/io/in/<grp>/<n>/…`, resolved via `/ch/N/in/conn`) so the linked strip shows them (C12/C13); plus source patch (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
@@ -109,8 +110,6 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 | `set_output` | `/io/out/<grp>/<n>/{grp,in}` output patching |
 | `mute_group` | Mute group state |
 | `recall_scene` | Set `$actionidx`, then `$action GO`; also `next`/`prev`/`go_tag` variants |
-| `apply_input_template` | Replay a stored band template (~150 msgs, <1 s LAN); ordered, chunked, verified |
-| `save_template` | Dump current channel/preamp/routing state → server-side JSON template |
 | `discover_console` | `WING?` broadcast; returns ip/name/model/serial/fw |
 
 Confirmation required (MCP elicitation or two-step confirm arg): writes to `/main/*/fdr`, `/main/*/mute`, matrix faders/mutes, `/io/altsw`.
@@ -121,10 +120,9 @@ Confirmation required (MCP elicitation or two-step confirm arg): writes to `/mai
 | `wing://schema` | Cached parameter tree with types/ranges/enums |
 | `wing://state/{node}` | Live dump of a node (ch/bus/mtx/io) |
 | `wing://show` | Current show, scene list, active scene index |
-| `wing://templates` | Stored band templates |
 
 ### 5.4 Prompts
-- `changeover(band)` — guided flow: recall template → verify → remind to press SAVE on console for a console-side snapshot.
+- `changeover` — guided flow: describe the input list → apply → read back to verify → remind to press SAVE on the console, or recall the scene that belongs to this act.
 
 ## 6. Tool design rules
 - `@ToolArg` descriptions carry explicit value ranges, units, and examples (primary lever for LLM reliability).
@@ -139,7 +137,6 @@ Confirmation required (MCP elicitation or two-step confirm arg): writes to `/mai
 wing.ip=192.168.1.10        # or "auto" → discovery broadcast
 wing.osc.port=2223
 wing.timeout=500ms
-wing.templates.dir=./templates
 ```
 
 Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-Link TL-WR902AC), Mac Ethernet static w/o gateway, WiFi for internet. Config difference = `wing.ip` only.
@@ -158,14 +155,13 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 - Manual: MCP Inspector (`npx @modelcontextprotocol/inspector ./mvnw quarkus:run`); live console smoke tests on a safe channel (e.g. ch 40)
 
 ## 10. Roadmap
-- **v1**: OSC/UDP, tiers 1+2, schema cache, templates, scene recall
-- **v1.1**: watch/subscribe resources (fader/mute state push), template diffing
+- **v1**: OSC/UDP, tiers 1+2, schema cache, scene recall
+- **v1.1**: watch/subscribe resources (fader/mute state push), preamp setup (gain, phantom)
 - **v2**: `NativeWingClient` — TCP :2222, channel framing (escape `0xdf`), token dictionary built from definition-request crawl; enables metering and reliable transport, coexists with 24-client limit
 - **v2.x**: optional HTTP transport (`quarkus-mcp-server-http`, Streamable HTTP) for always-on server
 
 ## 11. Open questions
-- Does any Custom Control function trigger a console-side snapshot save (→ would enable remote SAVE via CC over OSC)? Verify against manual; if yes, add `trigger_console_save` tool.
-- Template format settled: curated per-channel JSON keyed by channel number (name, colour, icon, plus the source it was on for reference). Raw node dumps were not needed; the curated shape is hand-editable and diffable, which a dump is not.
+- `/$ctl/$globals/$savenow` ("Save console data now") commits the console's working state to flash, so it survives a power cycle — but it creates no scene and no show; `/$ctl/lib/$scenes` is read-only. Worth deciding whether to expose it as an explicit `persist_to_console` tool, given the manual's flash-wear warning against looping it.
 - A *read* of a non-existent address gets no reply at all (verified: `/ch/40/nonsense` times out) rather than `NODE NOT FOUND`. So the `/*` error path is reachable for writes and node commands but not for bad reads — worth confirming what does trigger it before relying on it for validation.
 - `/ch/1/clink` returned to 1 on its own after the channel's own `name`/`col`/`icon` were reset to defaults. Pin down what re-links a channel before `set_channel` relies on the link staying put.
 - Colour names 1-18 were recovered by painting the palette across the strips and photographing the desk (see README); the console itself only reports `int [1..18]`. If Behringer ever reorders the palette, that table is the thing to re-check.
