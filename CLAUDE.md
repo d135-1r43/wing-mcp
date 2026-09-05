@@ -10,6 +10,10 @@ Dependencies point one way only. Never mix these layers:
 
 ```
 net.herhoffer.wing.mcp        tools, resources, prompts — MCP surface only
+  ├── channel, preamp,        one capability each; siblings never depend on each other
+  │   processing, send,
+  │   patch, raw
+  └── console                 Desk, Change, Outcome, InputSource, WingColour — shared
         ↓
 net.herhoffer.wing.transport  WingClient, sockets, retries, subscription keepalive
         ↓
@@ -24,6 +28,9 @@ Rules:
   the transport encodes and decodes. Swapping `OscWingClient` for `NativeWingClient` (v2, TCP :2222)
   must not touch a single tool class.
 - **No console semantics in `osc`.** The codec does not know what `/ch/1/fdr` means.
+
+A capability package holds its tool class and the records that tool takes, and depends only on
+`console`. When a second capability needs something, it moves down into `console` rather than sideways.
 
 `ArchitectureTest` enforces all of this with ArchUnit, so a violation fails the build rather than a
 review. When you add a layer, add its rule.

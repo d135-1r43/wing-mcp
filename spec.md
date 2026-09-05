@@ -58,7 +58,7 @@ Claude (MCP client)
    │ stdio (JSON-RPC)
 ┌──▼───────────────────────────────┐
 │ wing-mcp (Quarkus)               │
-│  @Tool / @Resource layer         │
+│  @Tool layer, split by capability │
 │  ├─ Semantic tools (validated)   │
 │  ├─ Low-level escape hatch       │
 │  ├─ SchemaCache (from ? crawl)   │

@@ -2,6 +2,8 @@ package net.herhoffer.wing;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import java.util.List;
+
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -68,6 +70,24 @@ class ArchitectureTest
 			.because("the transport serves whoever calls it; it must not know it is serving MCP tools");
 
 		rule.check(PRODUCTION_CLASSES);
+	}
+
+	@Test
+	@DisplayName("a capability package never depends on a sibling")
+	void capabilitiesDoNotDependOnEachOther()
+	{
+		for (String capability : List.of("channel", "preamp", "processing", "send", "patch", "raw"))
+		{
+			String[] siblings = List.of("channel", "preamp", "processing", "send", "patch", "raw").stream()
+				.filter(other -> !other.equals(capability))
+				.map(other -> "net.herhoffer.wing.mcp." + other + "..").toArray(String[]::new);
+
+			noClasses().that().resideInAPackage("net.herhoffer.wing.mcp." + capability + "..").should()
+				.dependOnClassesThat().resideInAnyPackage(siblings)
+				.because("capabilities share the console package, not each other; " + capability
+					+ " must stay readable and replaceable on its own")
+				.check(PRODUCTION_CLASSES);
+		}
 	}
 
 	@Test
