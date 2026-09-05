@@ -1,4 +1,4 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import de.markus.wing.osc.OscMessage;
+import net.herhoffer.wing.osc.OscMessage;
 
 @Timeout(value = 20, unit = TimeUnit.SECONDS)
 class OscWingClientTest

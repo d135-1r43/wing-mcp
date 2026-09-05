@@ -1,4 +1,4 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -14,8 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import de.markus.wing.osc.OscCodec;
-import de.markus.wing.osc.OscMessage;
+import net.herhoffer.wing.osc.OscCodec;
+import net.herhoffer.wing.osc.OscMessage;
 
 /**
  * A stand-in for the console: a real UDP socket on loopback that decodes OSC

@@ -1,4 +1,4 @@
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;
 
 /**
  * Thrown when bytes on the wire are not valid OSC, or when a message cannot be

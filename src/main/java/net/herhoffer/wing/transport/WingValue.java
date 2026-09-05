@@ -1,11 +1,11 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 /**
  * A single console parameter value, independent of how it travels over the
  * wire.
  * <p>
  * This is the currency between the transport and everything above it. It exists
- * so the MCP layer never has to import {@code de.markus.wing.osc}: OSC type
+ * so the MCP layer never has to import {@code net.herhoffer.wing.osc}: OSC type
  * tags are an encoding detail, and the v2 native protocol encodes the same
  * three value shapes differently.
  */

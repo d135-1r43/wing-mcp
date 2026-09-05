@@ -1,4 +1,4 @@
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;
 
 /**
  * The OSC argument types this codec supports, and their mapping to Java types.

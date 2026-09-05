@@ -1,4 +1,4 @@
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;
 
 import java.util.ArrayList;
 import java.util.Arrays;

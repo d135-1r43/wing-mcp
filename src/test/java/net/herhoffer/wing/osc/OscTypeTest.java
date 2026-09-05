@@ -1,4 +1,4 @@
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

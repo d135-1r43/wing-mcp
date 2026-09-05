@@ -8,7 +8,7 @@
  * them. Everything here is constructible and testable with {@code new}.
  * <p>
  * Dependencies point inward — the transport layer uses this package, never the
- * other way round. See {@code de.markus.wing.ArchitectureTest} for the enforced
- * version of that rule.
+ * other way round. See {@code net.herhoffer.wing.ArchitectureTest} for the
+ * enforced version of that rule.
  */
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;

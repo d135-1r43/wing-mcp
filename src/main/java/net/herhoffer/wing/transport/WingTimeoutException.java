@@ -1,4 +1,4 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 /**
  * Thrown when the console did not answer a request within the configured

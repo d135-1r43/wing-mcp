@@ -1,4 +1,4 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 /**
  * Read and write single console parameters, whatever protocol carries them.

@@ -1,4 +1,4 @@
-package de.markus.wing.osc;
+package net.herhoffer.wing.osc;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;

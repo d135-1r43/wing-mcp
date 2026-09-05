@@ -1,4 +1,4 @@
-package de.markus.wing;
+package net.herhoffer.wing;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class ArchitectureTest
 {
 	private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
-		.withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages("de.markus.wing");
+		.withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages("net.herhoffer.wing");
 
 	@Test
 	@DisplayName("the osc package knows nothing about Quarkus, CDI or Jackson")

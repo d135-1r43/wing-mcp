@@ -1,4 +1,4 @@
-package de.markus.wing.transport;
+package net.herhoffer.wing.transport;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -13,10 +13,10 @@ import java.util.Objects;
 
 import org.jboss.logging.Logger;
 
-import de.markus.wing.osc.OscCodec;
-import de.markus.wing.osc.OscException;
-import de.markus.wing.osc.OscMessage;
-import de.markus.wing.osc.OscType;
+import net.herhoffer.wing.osc.OscCodec;
+import net.herhoffer.wing.osc.OscException;
+import net.herhoffer.wing.osc.OscMessage;
+import net.herhoffer.wing.osc.OscType;
 
 /**
  * {@link WingClient} over OSC/UDP — the v1 transport.

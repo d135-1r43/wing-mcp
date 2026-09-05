@@ -9,11 +9,11 @@ MCP server exposing the Behringer WING Compact console over OSC/UDP. See `spec.m
 Dependencies point one way only. Never mix these layers:
 
 ```
-de.markus.wing.mcp        tools, resources, prompts — MCP surface only
+net.herhoffer.wing.mcp        tools, resources, prompts — MCP surface only
         ↓
-de.markus.wing.transport  WingClient, sockets, retries, subscription keepalive
+net.herhoffer.wing.transport  WingClient, sockets, retries, subscription keepalive
         ↓
-de.markus.wing.osc        wire format: OscMessage, OscCodec, OscType — plain Java
+net.herhoffer.wing.osc        wire format: OscMessage, OscCodec, OscType — plain Java
 ```
 
 Rules:
