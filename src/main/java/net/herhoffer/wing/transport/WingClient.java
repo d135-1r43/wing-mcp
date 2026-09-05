@@ -53,6 +53,24 @@ public interface WingClient extends AutoCloseable
 	 */
 	String dump(String node);
 
+	/**
+	 * Asks the console to describe a node's parameters — their types, ranges
+	 * and enum values.
+	 * <p>
+	 * Worth asking rather than assuming: which parameters a node even has can
+	 * depend on what is loaded into it. A channel's dynamics node exposes
+	 * threshold, ratio, attack and release under a COMP model, and none of them
+	 * under an LA — the console stops answering for parameters that model does
+	 * not have.
+	 *
+	 * @param node
+	 *            node address, e.g. {@code /ch/1/dyn}
+	 * @return the console's raw description, one parameter per line
+	 * @throws WingTimeoutException
+	 *             if the console does not answer
+	 */
+	String describe(String node);
+
 	/** Releases the socket. Idempotent. */
 	@Override
 	void close();

@@ -51,6 +51,24 @@ Then ask for what you want:
 > what's patched to channel 12?
 > is anything muted?
 > gain 22 on the hats and overheads, 48V on those three
+> high-pass everything except kick and bass
+> give the lead vocal a starting EQ and a gentle compressor
+
+## Starting points, not mixes
+
+`set_filters`, `set_eq` and `set_compressor` hold no opinions about what a kick or a vocal wants —
+they expose the console's parameters and report what landed. The judgement comes from whoever calls
+them. A stored "vocal preset" here would be a worse, frozen copy of what the console's own library
+already does.
+
+Two things the console does that the reports reflect:
+
+- **Frequencies snap to a log grid** and are reported in WING notation: ask for 400 Hz and it says
+  399.1; ask for 3000 and it says `2k99`. Same setting, different spelling.
+- **A dynamics model decides which parameters exist.** `COMP` has threshold, ratio, attack and
+  release; `LA`, being an optical compressor, has none of them and the console stops answering for
+  them entirely. `set_compressor` sets the model first, asks what it now offers, and reports what it
+  could not set instead of hanging on a parameter that no longer exists.
 
 ## Preamp gain
 
@@ -86,6 +104,9 @@ pale pink (17).
 | `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
 | `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
 | `set_preamp` | Sets preamp gain and 48V for a list of channels, on the input each is patched to. Verified per channel; reports the step the console settled on. Does not touch faders, mutes or patching. |
+| `set_filters` | Low cut and high cut for a list of channels — "high-pass everything except kick and bass at 80". |
+| `set_eq` | The six-band parametric EQ: gain, frequency, Q and shelf/peak per band. Bands not listed are left alone. |
+| `set_compressor` | Threshold, ratio, attack, release, makeup and model. Asks the console which parameters the loaded model has, and says which it does not. |
 | `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, gain, 48V, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
 | `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 

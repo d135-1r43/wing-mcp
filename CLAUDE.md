@@ -111,6 +111,16 @@ each parameter's type, range and enum values:
 That is per-desk truth, better than the manual where they disagree. It is also the basis for the
 schema cache when that gets built.
 
+### Ask the node what it has before writing to it
+
+A node's parameter set is not fixed. `/ch/N/dyn` offers threshold, ratio, attack and release under a
+`COMP` model and none of them under `LA`, and the console does not report an error for a parameter
+that no longer exists — it just never answers. So a timeout is not always a network problem.
+
+The `?` description also gives the **wire type**: `int` means send an OSC int, `lin`/`log` mean send a
+float, `list` means send a string. Sending the wrong type is silently ignored, which looks exactly
+like a lost write.
+
 ### Confirm on what the surface shows
 
 Read back the `$`-prefixed mirrors — `/ch/N/$name`, `$col`, `$icon` — never the writable field. They

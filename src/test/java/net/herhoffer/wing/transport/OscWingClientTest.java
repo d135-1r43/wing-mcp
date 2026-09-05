@@ -226,6 +226,18 @@ class OscWingClientTest
 	}
 
 	@Test
+	@DisplayName("a node can be asked to describe its own parameters")
+	void describesANode()
+	{
+		console.replyWithText("/ch/1/dyn", "  on    int [0 .. 1]\n  thr   lin [-60.0 .. 0.0 dB]");
+
+		String description = client.describe("/ch/1/dyn");
+
+		assertTrue(description.contains("thr"), description);
+		assertEquals(List.of(OscMessage.of("/ch/1/dyn", "?")), console.received());
+	}
+
+	@Test
 	@DisplayName("a reply shape the protocol does not define is refused, not guessed at")
 	void rejectsUnknownReplyShapes()
 	{

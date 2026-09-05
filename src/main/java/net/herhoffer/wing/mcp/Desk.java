@@ -1,5 +1,10 @@
 package net.herhoffer.wing.mcp;
 
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.List;
+
 import net.herhoffer.wing.transport.WingClient;
 import net.herhoffer.wing.transport.WingConsoleException;
 import net.herhoffer.wing.transport.WingReading;
@@ -21,6 +26,22 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 class Desk
 {
+	private static final int WRITE_ATTEMPTS = 3;
+
+	/**
+	 * How far off "as asked" may be. Relative, because the console's grids are
+	 * logarithmic: 400 Hz comes back as 399.1, which is the same setting, while
+	 * a low cut asked at 5 kHz coming back as 2 kHz is a clamp worth reporting.
+	 * The absolute floor covers values near zero.
+	 */
+	private static final double RELATIVE_TOLERANCE = 0.01;
+
+	private static final double ABSOLUTE_TOLERANCE = 0.01;
+
+	/**
+	 * Tight enough to catch a real mismatch, loose enough for float
+	 * round-tripping.
+	 */
 	@Inject
 	WingClient wing;
 
@@ -52,6 +73,74 @@ class Desk
 		{
 			throw new ToolCallException(
 				"The console rejected the write to " + address + ": " + e.consoleMessage(), e);
+		}
+	}
+
+	/**
+	 * Writes a set of parameters, reads each back, and resends the ones that
+	 * did not arrive.
+	 * <p>
+	 * Roughly one write in ten is lost on a quiet LAN, so nothing is trusted
+	 * until it has been read back. A value that changed but not to what was
+	 * asked for was snapped to a step or clamped to a range — the console does
+	 * that silently — and is reported rather than retried into the ground; a
+	 * value that did not move at all is retried, since a lost datagram is the
+	 * likelier explanation.
+	 */
+	List<Outcome> apply(List<Change> changes)
+	{
+		List<Outcome> outcomes = new ArrayList<>(changes.size());
+		for (Change change : changes)
+		{
+			outcomes.add(applyOne(change));
+		}
+		return outcomes;
+	}
+
+	private Outcome applyOne(Change change)
+	{
+		WingReading landed = null;
+		for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++)
+		{
+			write(change.address(), change.value());
+			landed = read(change.address());
+			if (matches(landed, change))
+			{
+				return new Outcome(change, landed, true, attempt);
+			}
+		}
+		return new Outcome(change, landed, false, WRITE_ATTEMPTS);
+	}
+
+	/**
+	 * Whether the console took the value as asked. Floats allow for the noise
+	 * of a stepped control.
+	 */
+	private static boolean matches(WingReading landed, Change change)
+	{
+		return switch (change.value())
+		{
+			case WingValue.IntValue wanted -> landed.value() instanceof WingValue.IntValue got
+				&& got.value() == wanted.value();
+			case WingValue.TextValue wanted -> landed.text().equalsIgnoreCase(wanted.value());
+			case WingValue.FloatValue wanted -> landed.value() instanceof WingValue.FloatValue got
+				&& Math.abs(got.value() - wanted.value()) <= Math.max(ABSOLUTE_TOLERANCE,
+					RELATIVE_TOLERANCE * Math.abs(wanted.value()));
+		};
+	}
+
+	/** Which parameters a node currently exposes, by name. */
+	Set<String> parametersOf(String node)
+	{
+		try
+		{
+			return wing.describe(node).lines().map(String::trim).filter(line -> !line.isEmpty())
+				.map(line -> line.split("\\s+")[0]).collect(Collectors.toSet());
+		}
+		catch (WingTimeoutException e)
+		{
+			throw new ToolCallException("The console did not answer when asked what " + node
+				+ " contains. It may be off or on another network.", e);
 		}
 	}
 

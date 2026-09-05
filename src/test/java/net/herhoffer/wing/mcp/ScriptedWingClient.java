@@ -147,6 +147,32 @@ final class ScriptedWingClient implements WingClient
 		return name.length() <= 16 ? name : name.substring(0, 16);
 	}
 
+	/**
+	 * What each node reports when asked to describe itself, keyed by node
+	 * address.
+	 */
+	private final Map<String, String> descriptions = new HashMap<>();
+
+	/**
+	 * Makes a node report exactly these parameter names, the way a dynamics
+	 * model decides its own.
+	 */
+	void describes(String node, String... parameters)
+	{
+		descriptions.put(node, String.join("\n", parameters));
+	}
+
+	@Override
+	public String describe(String node)
+	{
+		String description = descriptions.get(node);
+		if (description == null)
+		{
+			throw new WingTimeoutException(node, 2, 500);
+		}
+		return description;
+	}
+
 	@Override
 	public String dump(String node)
 	{

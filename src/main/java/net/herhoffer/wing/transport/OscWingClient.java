@@ -143,19 +143,30 @@ public final class OscWingClient implements WingClient
 	@Override
 	public String dump(String node)
 	{
-		OscMessage reply = exchange(OscMessage.of(node, "*"));
-		if (reply.size() != 1)
-		{
-			throw new WingException("Expected a single dump payload for " + node + " but got " + reply);
-		}
-		Object payload = reply.arguments().get(0);
-		return payload instanceof byte[] blob ? new String(blob, StandardCharsets.UTF_8) : reply.stringAt(0);
+		return textOf(exchange(OscMessage.of(node, "*")), node);
+	}
+
+	@Override
+	public String describe(String node)
+	{
+		return textOf(exchange(OscMessage.of(node, "?")), node);
 	}
 
 	@Override
 	public void close()
 	{
 		socket.close();
+	}
+
+	/** Node replies carry one payload, as a string or as a blob of UTF-8. */
+	private static String textOf(OscMessage reply, String node)
+	{
+		if (reply.size() != 1)
+		{
+			throw new WingException("Expected a single payload for " + node + " but got " + reply);
+		}
+		Object payload = reply.arguments().get(0);
+		return payload instanceof byte[] blob ? new String(blob, StandardCharsets.UTF_8) : reply.stringAt(0);
 	}
 
 	/** The local port replies are expected on; for diagnostics and tests. */
