@@ -226,6 +226,117 @@ class ChannelToolsTest
 		assertEquals(List.of(), console.writes, "a bad line must not leave the desk half-labelled");
 	}
 
+	/**
+	 * A channel as the console reports it: patched, named, coloured, with a
+	 * fader and a mute.
+	 */
+	private void channelInUse(int channel, String group, int socket, String name, int colour, String fader,
+		int mute)
+	{
+		patch(channel, group, socket);
+		console.state.put("/ch/" + channel + "/$name",
+			ScriptedWingClient.reading("/ch/" + channel + "/$name", name));
+		console.putInt("/ch/" + channel + "/$col", colour);
+		console.state.put("/ch/" + channel + "/fdr",
+			ScriptedWingClient.reading("/ch/" + channel + "/fdr", fader));
+		console.putInt("/ch/" + channel + "/mute", mute);
+	}
+
+	@Test
+	@DisplayName("the input list reports what each strip shows, not the per-channel override")
+	void readsTheInputList()
+	{
+		channelInUse(1, "LCL", 1, "Kick", 9, "-10.5", 0);
+		channelInUse(2, "LCL", 2, "Snare", 9, "-oo", 1);
+
+		String report = tools.readChannels(1, 2, false);
+
+		assertTrue(report.contains("2 of 2 channels named"), report);
+		assertTrue(report.contains("LCL 1"), report);
+		assertTrue(report.contains("\"Kick\""), report);
+		assertTrue(report.contains("red (9)"), report);
+		assertTrue(report.contains("-10.5 dB"), report);
+		assertTrue(report.contains("MUTED"), report);
+	}
+
+	@Test
+	@DisplayName("unnamed channels are left out, because a WING patches every channel by default")
+	void skipsUnnamedChannelsEvenWhenTheyArePatched()
+	{
+		channelInUse(1, "LCL", 1, "Kick", 9, "-10.5", 0);
+		channelInUse(2, "LCL", 2, "", 1, "-oo", 0);
+
+		String report = tools.readChannels(1, 2, false);
+
+		assertTrue(report.contains("1 of 2 channels named"), report);
+		assertTrue(!report.contains("ch  2"), report);
+		assertTrue(report.contains("1 unnamed channel(s) not listed"), report);
+	}
+
+	@Test
+	void showsEmptyChannelsWhenAsked()
+	{
+		channelInUse(1, "OFF", 0, "", 1, "-oo", 0);
+
+		String report = tools.readChannels(1, 1, true);
+
+		assertTrue(report.contains("ch  1"), report);
+	}
+
+	@Test
+	@DisplayName("an unpatched but named channel still belongs in the list")
+	void keepsNamedChannelsWithNothingPatched()
+	{
+		channelInUse(7, "OFF", 0, "Spare", 1, "-oo", 0);
+
+		String report = tools.readChannels(7, 7, false);
+
+		assertTrue(report.contains("\"Spare\""), report);
+		assertTrue(report.contains("1 of 1"), report);
+	}
+
+	@Test
+	void saysSoWhenTheWholeRangeIsEmpty()
+	{
+		channelInUse(1, "OFF", 0, "", 1, "-oo", 0);
+
+		assertTrue(tools.readChannels(1, 1, false).contains("No channels are named"));
+	}
+
+	@Test
+	void answersAboutASingleChannel()
+	{
+		channelInUse(12, "A", 7, "Lead Vox", 12, "-3.0", 0);
+
+		String report = tools.readChannels(12, 12, false);
+
+		assertTrue(report.contains("A 7"), report);
+		assertTrue(report.contains("magenta (12)"), report);
+	}
+
+	@Test
+	void defaultsToTheWholeDesk()
+	{
+		for (int channel = 1; channel <= 40; channel++)
+		{
+			channelInUse(channel, "OFF", 0, "", 1, "-oo", 0);
+		}
+		channelInUse(40, "LCL", 16, "Talkback", 1, "-oo", 0);
+
+		String report = tools.readChannels(null, null, false);
+
+		assertTrue(report.contains("1 of 40 channels named"), report);
+		assertTrue(report.contains("\"Talkback\""), report);
+	}
+
+	@Test
+	void refusesRangesOutsideTheDesk()
+	{
+		assertThrows(ToolCallException.class, () -> tools.readChannels(0, 5, false));
+		assertThrows(ToolCallException.class, () -> tools.readChannels(1, 41, false));
+		assertThrows(ToolCallException.class, () -> tools.readChannels(10, 5, false));
+	}
+
 	@Test
 	void refusesAnEmptyList()
 	{

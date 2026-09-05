@@ -84,6 +84,72 @@ public class ChannelTools
 		return String.join("\n", report);
 	}
 
+	@Tool(name = "read_channels", description = """
+		Read what is actually on the Behringer WING's input channels: what is patched, what each strip \
+		is called and coloured, where its fader sits and whether it is muted.
+
+		Answers "read me the input list", "what's patched to channel 12?" and "is anything muted?" \
+		without walking to the console. Reads only — it changes nothing.
+
+		Defaults to channels 1-40 and skips channels with nothing patched and no name, so the answer is \
+		the input list rather than forty mostly-empty rows. Pass include_empty to see them all, or a \
+		from/to range to look at one channel or one block.
+
+		Names and colours reported are what the strips actually display, which is the linked source's \
+		name when a channel is linked (the normal case), not any per-channel override.""")
+	public String readChannels(
+		@ToolArg(description = "First channel to read, 1-40; defaults to 1", required = false) Integer from,
+		@ToolArg(description = "Last channel to read, 1-40; defaults to 40", required = false) Integer to,
+		@ToolArg(description = "List unnamed channels too, not just the input list", required = false) //
+		Boolean includeEmpty)
+	{
+		int first = from == null ? FIRST_CHANNEL : from;
+		int last = to == null ? LAST_CHANNEL : to;
+		if (first < FIRST_CHANNEL || last > LAST_CHANNEL || first > last)
+		{
+			throw new ToolCallException("Channels are " + FIRST_CHANNEL + "-" + LAST_CHANNEL + " and the "
+				+ "range must not run backwards; got " + first + "-" + last + ".");
+		}
+
+		List<String> rows = new ArrayList<>();
+		int inspected = 0;
+		int skipped = 0;
+		for (int channel = first; channel <= last; channel++)
+		{
+			inspected++;
+			// Ask for the name first: an unnamed channel is skipped, and then
+			// its source, colour, fader
+			// and mute never have to be fetched at all.
+			String name = read("/ch/" + channel + "/$name").text();
+			if (name.isBlank() && !Boolean.TRUE.equals(includeEmpty))
+			{
+				skipped++;
+				continue;
+			}
+			rows.add(describeChannel(channel, resolve(channel), name));
+		}
+
+		if (rows.isEmpty())
+		{
+			return "No channels are named in %d-%d. Ask again with include_empty to see them anyway."
+				.formatted(first, last);
+		}
+		String summary = "%d of %d channels named:".formatted(rows.size(), inspected);
+		String footer = skipped == 0 ? ""
+			: "%n%d unnamed channel(s) not listed; ask with include_empty to see them.".formatted(skipped);
+		return summary + System.lineSeparator() + String.join("\n", rows) + footer.formatted();
+	}
+
+	private String describeChannel(int channel, InputSource source, String name)
+	{
+		String colour = describe(read("/ch/" + channel + "/$col").text());
+		String fader = read("/ch/" + channel + "/fdr").text();
+		boolean muted = read("/ch/" + channel + "/mute").asInt() == 1;
+
+		return "ch %2d  %-8s %-18s %-14s %6s%s".formatted(channel, source.isPatched() ? source : "-",
+			"\"" + name + "\"", colour, "-oo".equals(fader) ? "-oo" : fader + " dB", muted ? "  MUTED" : "");
+	}
+
 	private String plan(ChannelLabel label)
 	{
 		InputSource source = resolve(label.channel());
