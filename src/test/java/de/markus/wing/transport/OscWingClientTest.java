@@ -143,7 +143,10 @@ class OscWingClientTest
 		assertThrows(WingTimeoutException.class, () -> client.get("/ch/1/name"));
 		Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
 
-		assertTrue(elapsed.compareTo(SHORT_TIMEOUT.multipliedBy(2)) >= 0, "should have waited both attempts out");
+		// A few ms of grace for OS timer granularity; the point is that both
+		// attempts were waited out.
+		assertTrue(elapsed.compareTo(SHORT_TIMEOUT.multipliedBy(2).minusMillis(5)) >= 0,
+			"should have waited both attempts out, but took " + elapsed);
 		assertTrue(elapsed.compareTo(SHORT_TIMEOUT.multipliedBy(8)) < 0, "should not have waited far beyond that");
 	}
 

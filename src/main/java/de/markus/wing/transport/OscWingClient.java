@@ -189,11 +189,13 @@ public final class OscWingClient implements WingClient
 		long deadline = System.nanoTime() + timeout.toNanos();
 		while (true)
 		{
-			long remainingMillis = (deadline - System.nanoTime()) / 1_000_000L;
-			if (remainingMillis <= 0)
+			long remainingNanos = deadline - System.nanoTime();
+			if (remainingNanos <= 0)
 			{
 				return null;
 			}
+			// Round up: a 500 ms timeout must wait at least 500 ms, never 499.
+			long remainingMillis = (remainingNanos + 999_999L) / 1_000_000L;
 
 			DatagramPacket packet = new DatagramPacket(new byte[RECEIVE_BUFFER_BYTES], RECEIVE_BUFFER_BYTES);
 			try
