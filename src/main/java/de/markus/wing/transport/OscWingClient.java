@@ -1,0 +1,267 @@
+package de.markus.wing.transport;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetSocketAddress;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Objects;
+
+import org.jboss.logging.Logger;
+
+import de.markus.wing.osc.OscCodec;
+import de.markus.wing.osc.OscException;
+import de.markus.wing.osc.OscMessage;
+import de.markus.wing.osc.OscType;
+
+/**
+ * {@link WingClient} over OSC/UDP — the v1 transport.
+ * <p>
+ * Request/reply correlation: OSC is stateless, so a reply is matched by its
+ * address. Packets that arrive while we wait but carry a different address are
+ * unsolicited — subscription events, or a late reply to a request that already
+ * timed out — and are skipped rather than mistaken for the answer.
+ * <p>
+ * Because UDP may drop either direction (spec C3), a read is sent up to
+ * {@code attempts} times, each with its own timeout. Writes are sent once and
+ * never awaited: the console acknowledges nothing, so read back with
+ * {@link #get(String)} when a write must be confirmed.
+ * <p>
+ * Exchanges are serialised on one socket. The console answers on the port it
+ * was asked from, and one in-flight exchange keeps correlation unambiguous; a
+ * LAN round trip is well under a millisecond, so this is not the bottleneck.
+ */
+public final class OscWingClient implements WingClient
+{
+
+	/** The console's OSC port (spec C1). */
+	public static final int DEFAULT_OSC_PORT = 2223;
+
+	public static final Duration DEFAULT_TIMEOUT = Duration.ofMillis(500);
+
+	/** One retry on top of the initial send (spec 4.1). */
+	public static final int DEFAULT_ATTEMPTS = 2;
+
+	/**
+	 * Large enough for a node dump, which the console sends as a single
+	 * datagram.
+	 */
+	private static final int RECEIVE_BUFFER_BYTES = 64 * 1024;
+
+	private static final Logger LOG = Logger.getLogger(OscWingClient.class);
+
+	private final InetSocketAddress console;
+
+	private final Duration timeout;
+
+	private final int attempts;
+
+	private final DatagramSocket socket;
+
+	private final Object exchangeLock = new Object();
+
+	/**
+	 * @param console
+	 *            the console's OSC endpoint, e.g. {@code 192.168.1.10:2223}
+	 * @param timeout
+	 *            how long to wait for a reply, per attempt
+	 * @param attempts
+	 *            how many times to send a read before giving up; at least 1
+	 * @throws WingException
+	 *             if the local socket cannot be opened
+	 */
+	public OscWingClient(InetSocketAddress console, Duration timeout, int attempts)
+	{
+		this.console = Objects.requireNonNull(console, "console");
+		this.timeout = Objects.requireNonNull(timeout, "timeout");
+		if (timeout.isNegative() || timeout.isZero())
+		{
+			throw new IllegalArgumentException("timeout must be positive, got " + timeout);
+		}
+		if (attempts < 1)
+		{
+			throw new IllegalArgumentException("attempts must be at least 1, got " + attempts);
+		}
+		this.attempts = attempts;
+		try
+		{
+			this.socket = new DatagramSocket();
+			this.socket.setSoTimeout((int)timeout.toMillis());
+		}
+		catch (SocketException e)
+		{
+			throw new WingException("Could not open a UDP socket for " + console, e);
+		}
+		LOG.debugf("OSC client bound to %s, talking to %s (timeout %s, %d attempt(s))",
+			socket.getLocalSocketAddress(), console, timeout, attempts);
+	}
+
+	/** Uses {@link #DEFAULT_TIMEOUT} and {@link #DEFAULT_ATTEMPTS}. */
+	public OscWingClient(InetSocketAddress console)
+	{
+		this(console, DEFAULT_TIMEOUT, DEFAULT_ATTEMPTS);
+	}
+
+	@Override
+	public WingValue get(String address)
+	{
+		OscMessage reply = exchange(OscMessage.of(address));
+		if (reply.size() != 1)
+		{
+			throw new WingException("Expected exactly one value in the reply to " + address + " but got " + reply);
+		}
+		return toWingValue(reply.arguments().get(0), address);
+	}
+
+	@Override
+	public void set(String address, WingValue value)
+	{
+		Objects.requireNonNull(value, "value");
+		send(OscMessage.of(address, toOscArgument(value)));
+	}
+
+	@Override
+	public String dump(String node)
+	{
+		OscMessage reply = exchange(OscMessage.of(node, "*"));
+		if (reply.size() != 1)
+		{
+			throw new WingException("Expected a single dump payload for " + node + " but got " + reply);
+		}
+		Object payload = reply.arguments().get(0);
+		return payload instanceof byte[] blob ? new String(blob, StandardCharsets.UTF_8) : reply.stringAt(0);
+	}
+
+	@Override
+	public void close()
+	{
+		socket.close();
+	}
+
+	/** The local port replies are expected on; for diagnostics and tests. */
+	public int localPort()
+	{
+		return socket.getLocalPort();
+	}
+
+	@Override
+	public String toString()
+	{
+		return "OscWingClient[" + console + ", timeout=" + timeout + ", attempts=" + attempts + "]";
+	}
+
+	/**
+	 * Sends a request and waits for the reply carrying the same address,
+	 * retrying on timeout.
+	 */
+	private OscMessage exchange(OscMessage request)
+	{
+		synchronized (exchangeLock)
+		{
+			for (int attempt = 1; attempt <= attempts; attempt++)
+			{
+				send(request);
+				OscMessage reply = awaitReply(request.address());
+				if (reply != null)
+				{
+					return reply;
+				}
+				LOG.debugf("No reply to %s within %s (attempt %d of %d)", request.address(), timeout, attempt,
+					attempts);
+			}
+			throw new WingTimeoutException(request.address(), attempts, timeout.toMillis());
+		}
+	}
+
+	/**
+	 * Receives until a packet for {@code address} arrives or the per-attempt
+	 * deadline passes. Packets for other addresses and undecodable packets are
+	 * dropped without ending the wait.
+	 *
+	 * @return the matching reply, or {@code null} if the deadline passed
+	 */
+	private OscMessage awaitReply(String address)
+	{
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (true)
+		{
+			long remainingMillis = (deadline - System.nanoTime()) / 1_000_000L;
+			if (remainingMillis <= 0)
+			{
+				return null;
+			}
+
+			DatagramPacket packet = new DatagramPacket(new byte[RECEIVE_BUFFER_BYTES], RECEIVE_BUFFER_BYTES);
+			try
+			{
+				socket.setSoTimeout((int)Math.min(Integer.MAX_VALUE, remainingMillis));
+				socket.receive(packet);
+			}
+			catch (SocketTimeoutException e)
+			{
+				return null;
+			}
+			catch (IOException e)
+			{
+				throw new WingException("Failed to receive from " + console, e);
+			}
+
+			OscMessage reply;
+			try
+			{
+				reply = OscCodec.decode(Arrays.copyOf(packet.getData(), packet.getLength()));
+			}
+			catch (OscException e)
+			{
+				LOG.warnf("Discarding undecodable packet of %d bytes from %s: %s", packet.getLength(),
+					packet.getSocketAddress(), e.getMessage());
+				continue;
+			}
+
+			if (reply.address().equals(address))
+			{
+				return reply;
+			}
+			LOG.tracef("Skipping unrelated packet %s while waiting for %s", reply.address(), address);
+		}
+	}
+
+	private void send(OscMessage message)
+	{
+		byte[] payload = OscCodec.encode(message);
+		try
+		{
+			socket.send(new DatagramPacket(payload, payload.length, console));
+		}
+		catch (IOException e)
+		{
+			throw new WingException("Failed to send " + message.address() + " to " + console, e);
+		}
+	}
+
+	private static Object toOscArgument(WingValue value)
+	{
+		return switch (value)
+		{
+			case WingValue.IntValue v -> v.value();
+			case WingValue.FloatValue v -> v.value();
+			case WingValue.TextValue v -> v.value();
+		};
+	}
+
+	private static WingValue toWingValue(Object argument, String address)
+	{
+		return switch (OscType.ofValue(argument))
+		{
+			case INT32 -> WingValue.of((Integer)argument);
+			case FLOAT32 -> WingValue.of((Float)argument);
+			case STRING -> WingValue.of((String)argument);
+			case BLOB -> throw new WingException(
+				"Got a blob for " + address + "; blobs carry node dumps, read them with dump()");
+		};
+	}
+}

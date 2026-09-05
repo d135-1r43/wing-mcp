@@ -28,6 +28,10 @@ Rules:
 `ArchitectureTest` enforces all of this with ArchUnit, so a violation fails the build rather than a
 review. When you add a layer, add its rule.
 
+Test the transport against `FakeWing` (a real UDP responder on loopback, test scope), not a mocked
+`WingClient`: the transport's job *is* datagrams — drops, timeouts, stale and unsolicited packets —
+and mocking its own methods would test nothing. Mock `WingClient` when testing the layers above it.
+
 Prefer plain JUnit over `@QuarkusTest` wherever the code under test is framework-free — it is faster,
 and needing a container is a sign the layering slipped.
 

@@ -62,7 +62,11 @@ Claude (MCP client)
 - Interface abstracting transport; OSC/UDP implementation in v1, native TCP binary (:2222) as drop-in v2.
 - OSC codec hand-written (~100 LOC): padded addresses, type tags `,s ,i ,f`, big-endian payloads, blob replies. No external OSC library.
 - Request/response: OSC is stateless → per-address correlation map, configurable timeout (default 500 ms), single retry.
-- `DatagramChannel` (blocking NIO) in a CDI bean.
+- `DatagramSocket` with `setSoTimeout` per attempt — blocking NIO's `DatagramChannel` has no receive
+  timeout without a `Selector`, and a per-attempt deadline is the whole point here. Implemented as a
+  plain POJO (`OscWingClient`); the CDI producer that reads `wing.*` config lands with the MCP layer.
+- Exchanges are serialised on one socket: the console answers on the port it was asked from, and one
+  in-flight exchange keeps address correlation unambiguous.
 
 ### 4.2 Schema cache
 - On startup (lazy on first tool call): crawl tree with `?` requests → types, ranges, enums, read-only flags.
@@ -136,7 +140,9 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 
 ## 9. Testing
 - Unit: OSC codec (encode/decode round-trips, padding, blob parsing)
-- Integration: fake WING (UDP echo responder replaying captured `?`/`*` dumps)
+- Integration: `FakeWing` — a real UDP responder on loopback (test scope) that records requests and
+  replies from a script; can drop datagrams, delay replies, push unsolicited events and emit garbage,
+  which is how the retry, timeout, correlation and resilience paths are covered
 - Manual: MCP Inspector (`npx @modelcontextprotocol/inspector ./mvnw quarkus:run`); live console smoke tests on a safe channel (e.g. ch 40)
 
 ## 10. Roadmap

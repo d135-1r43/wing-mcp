@@ -61,6 +61,17 @@ class ArchitectureTest
 	}
 
 	@Test
+	@DisplayName("the transport layer knows nothing about the MCP surface")
+	void transportLayerDoesNotDependOnOuterLayers()
+	{
+		ArchRule rule = noClasses().that().resideInAPackage("..transport..").should().dependOnClassesThat()
+			.resideInAPackage("..mcp..")
+			.because("the transport serves whoever calls it; it must not know it is serving MCP tools");
+
+		rule.check(PRODUCTION_CLASSES);
+	}
+
+	@Test
 	@DisplayName("the MCP layer never speaks OSC directly")
 	void mcpLayerGoesThroughTheTransport()
 	{
