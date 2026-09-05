@@ -12,7 +12,8 @@ package net.herhoffer.wing.mcp;
  * @param color
  *            WING colour index 1-18, or null to leave the colour alone
  * @param icon
- *            WING icon index 0-999, or null to leave the icon alone
+ *            WING icon index 0-999, or null to leave the icon alone. 0 removes
+ *            the icon, which makes the name render larger on the strip
  */
 public record ChannelLabel(int channel, String name, String color, Integer icon)
 {

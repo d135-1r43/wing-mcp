@@ -53,8 +53,12 @@ public class ChannelTools
 		actually displays, so the labels show up on the surface. A channel with nothing patched is \
 		labelled on the channel itself and reported as unpatched.
 
-		Colours are WING indices 1-18 and icons 0-999; leave them out to keep what is there. Names are \
-		truncated by the console at 16 characters.
+		Colours can be named — red, blue, green, yellow, orange, purple, cyan, lime, pink, magenta, \
+		salmon, azure, gold, sky, tangerine, mint, rose, white — or given as the index 1-18.
+
+		Icons are 0-999, and icon 0 removes the icon altogether, which makes the name render larger on \
+		the strip; that is usually what a busy desk wants. Leave a colour or icon out to keep what is \
+		there. Names are truncated by the console at 16 characters.
 
 		Changes nothing that makes sound — no gain, no fader, no mute, no patching. Every channel is \
 		read back afterwards and reported with what the console actually shows, so anything that did \

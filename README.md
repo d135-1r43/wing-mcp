@@ -73,6 +73,12 @@ Two things the console does that the reports reflect:
   them entirely. `set_compressor` sets the model first, asks what it now offers, and reports what it
   could not set instead of hanging on a parameter that no longer exists.
 
+## Icons
+
+Icon `0` removes the icon from the strip, and the name is then rendered larger — worth doing on a busy
+desk where the names matter more than the pictures. Any other index draws that icon; `1` is the XLR
+plug most channels ship with.
+
 ## Patching moves the labels with it
 
 A channel's name, colour and icon come from the input it is patched to, so patching to a fresh socket
