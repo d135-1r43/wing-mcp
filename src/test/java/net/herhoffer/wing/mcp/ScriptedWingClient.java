@@ -77,7 +77,11 @@ final class ScriptedWingClient implements WingClient
 		String mirrored = mirrors.get(address);
 		if (mirrored != null)
 		{
-			return reading(address, state.containsKey(mirrored) ? state.get(mirrored).text() : "");
+			// Keep the target's type: $col mirrors an int, and a caller will
+			// ask for it as one.
+			WingReading target = state.get(mirrored);
+			return target == null ? reading(address, "")
+				: new WingReading(address, target.text(), target.value(), target.normalised().orElse(null));
 		}
 		WingReading reading = state.get(address);
 		if (reading == null)

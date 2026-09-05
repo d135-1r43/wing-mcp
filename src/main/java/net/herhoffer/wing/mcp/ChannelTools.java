@@ -2,6 +2,7 @@ package net.herhoffer.wing.mcp;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import net.herhoffer.wing.transport.WingClient;
 import net.herhoffer.wing.transport.WingConsoleException;
@@ -111,43 +112,51 @@ public class ChannelTools
 				+ "range must not run backwards; got " + first + "-" + last + ".");
 		}
 
-		List<String> rows = new ArrayList<>();
-		int inspected = 0;
-		int skipped = 0;
-		for (int channel = first; channel <= last; channel++)
-		{
-			inspected++;
-			// Ask for the name first: an unnamed channel is skipped, and then
-			// its source, colour, fader
-			// and mute never have to be fetched at all.
-			String name = read("/ch/" + channel + "/$name").text();
-			if (name.isBlank() && !Boolean.TRUE.equals(includeEmpty))
-			{
-				skipped++;
-				continue;
-			}
-			rows.add(describeChannel(channel, resolve(channel), name));
-		}
+		List<ChannelState> channels = read(first, last, Boolean.TRUE.equals(includeEmpty));
+		int inspected = last - first + 1;
+		int skipped = inspected - channels.size();
 
-		if (rows.isEmpty())
+		if (channels.isEmpty())
 		{
 			return "No channels are named in %d-%d. Ask again with include_empty to see them anyway."
 				.formatted(first, last);
 		}
-		String summary = "%d of %d channels named:".formatted(rows.size(), inspected);
+		String rows = channels.stream().map(ChannelTools::describeChannel).collect(Collectors.joining("\n"));
 		String footer = skipped == 0 ? ""
 			: "%n%d unnamed channel(s) not listed; ask with include_empty to see them.".formatted(skipped);
-		return summary + System.lineSeparator() + String.join("\n", rows) + footer.formatted();
+		return "%d of %d channels named:%n%s%s".formatted(channels.size(), inspected, rows, footer);
 	}
 
-	private String describeChannel(int channel, InputSource source, String name)
+	/**
+	 * Reads a range of channels as data.
+	 * <p>
+	 * The name is fetched first so an unnamed channel — which a WING has plenty
+	 * of, since every channel ships patched to an input — costs one round trip
+	 * instead of six.
+	 */
+	List<ChannelState> read(int first, int last, boolean includeUnnamed)
 	{
-		String colour = describe(read("/ch/" + channel + "/$col").text());
-		String fader = read("/ch/" + channel + "/fdr").text();
-		boolean muted = read("/ch/" + channel + "/mute").asInt() == 1;
+		List<ChannelState> channels = new ArrayList<>();
+		for (int channel = first; channel <= last; channel++)
+		{
+			String name = read("/ch/" + channel + "/$name").text();
+			if (name.isBlank() && !includeUnnamed)
+			{
+				continue;
+			}
+			channels.add(new ChannelState(channel, resolve(channel), name,
+				read("/ch/" + channel + "/$col").asInt(), read("/ch/" + channel + "/$icon").asInt(),
+				read("/ch/" + channel + "/fdr").text(), read("/ch/" + channel + "/mute").asInt() == 1));
+		}
+		return channels;
+	}
 
-		return "ch %2d  %-8s %-18s %-14s %6s%s".formatted(channel, source.isPatched() ? source : "-",
-			"\"" + name + "\"", colour, "-oo".equals(fader) ? "-oo" : fader + " dB", muted ? "  MUTED" : "");
+	private static String describeChannel(ChannelState channel)
+	{
+		return "ch %2d  %-8s %-18s %-14s %6s%s".formatted(channel.channel(),
+			channel.source().isPatched() ? channel.source() : "-", "\"" + channel.name() + "\"",
+			describe(channel.colour()), "-oo".equals(channel.fader()) ? "-oo" : channel.fader() + " dB",
+			channel.muted() ? "  MUTED" : "");
 	}
 
 	private String plan(ChannelLabel label)

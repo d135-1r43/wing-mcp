@@ -237,6 +237,7 @@ class ChannelToolsTest
 		console.state.put("/ch/" + channel + "/$name",
 			ScriptedWingClient.reading("/ch/" + channel + "/$name", name));
 		console.putInt("/ch/" + channel + "/$col", colour);
+		console.putInt("/ch/" + channel + "/$icon", 0);
 		console.state.put("/ch/" + channel + "/fdr",
 			ScriptedWingClient.reading("/ch/" + channel + "/fdr", fader));
 		console.putInt("/ch/" + channel + "/mute", mute);

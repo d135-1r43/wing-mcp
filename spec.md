@@ -100,6 +100,7 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 
 | Tool | Purpose |
 |------|---------|
+| `save_template` / `apply_template` / `list_templates` | **Built.** Server-side JSON keyed by channel number; apply goes through the verified, retrying labelling path and never repatches. Template names are allowlisted, since they become file names and arrive from a model |
 | `read_channels` | **Built.** Reads the input list back — source, `$name`, `$col`, fader, mute — filtered to named channels, since every channel ships patched. Reads the name first so a skipped channel costs one round trip, not five |
 | `label_channels` | **Built.** Names and colours a whole channel list in one call; writes to each channel's patched source, verifies against `/ch/N/$name`, retries lost datagrams, `dry_run` shows the plan. Touches nothing audible |
 | `set_channel` | Name, color, icon → written to the **source** (`/io/in/<grp>/<n>/…`, resolved via `/ch/N/in/conn`) so the linked strip shows them (C12/C13); plus source patch (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
@@ -164,7 +165,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 
 ## 11. Open questions
 - Does any Custom Control function trigger a console-side snapshot save (→ would enable remote SAVE via CC over OSC)? Verify against manual; if yes, add `trigger_console_save` tool.
-- Template format: raw node-dump JSON vs. curated per-channel schema — decide after first `save_template` implementation.
+- Template format settled: curated per-channel JSON keyed by channel number (name, colour, icon, plus the source it was on for reference). Raw node dumps were not needed; the curated shape is hand-editable and diffable, which a dump is not.
 - A *read* of a non-existent address gets no reply at all (verified: `/ch/40/nonsense` times out) rather than `NODE NOT FOUND`. So the `/*` error path is reachable for writes and node commands but not for bad reads — worth confirming what does trigger it before relying on it for validation.
 - `/ch/1/clink` returned to 1 on its own after the channel's own `name`/`col`/`icon` were reset to defaults. Pin down what re-links a channel before `set_channel` relies on the link staying put.
 - Colour names 1-18 were recovered by painting the palette across the strips and photographing the desk (see README); the console itself only reports `int [1..18]`. If Behringer ever reorders the palette, that table is the thing to re-check.
