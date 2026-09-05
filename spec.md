@@ -105,6 +105,8 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 
 | Tool | Purpose |
 |------|---------|
+| `set_sends` / `read_sends` | **Built.** `/ch/N/send/1..16/{on,lvl,mode,pan}`; `read_sends` lists a bus by named channel, so a wedge mix can be checked before the band walks on |
+| `set_patch` | **Built.** `/ch/N/in/conn/{grp,in}`, group written first (C7). Reports what the strip shows afterwards, since the labels follow the source |
 | `set_filters` / `set_eq` / `set_compressor` | **Built.** Parameters exposed, opinions left to the caller. Model written first, then the node is asked what it offers, so a model without threshold is reported rather than written into a timeout |
 | `set_preamp` | **Built.** Gain and 48V on `/io/in/<grp>/<n>/{g,vph}`, resolved via `/ch/N/in/conn`; verified per channel, distinguishing a step-snap from a lost write. Refuses gain outside -3..45.5 rather than letting the console clamp it |
 | `read_channels` | **Built.** Reads the input list back — source, `$name`, `$col`, fader, mute — filtered to named channels, since every channel ships patched. Reads the name first so a skipped channel costs one round trip, not five |
@@ -161,7 +163,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 
 ## 10. Roadmap
 - **v1**: OSC/UDP, tiers 1+2, schema cache, scene recall
-- **v1.1**: watch/subscribe resources (fader/mute state push), input patching
+- **v1.1**: watch/subscribe resources (fader/mute state push), schema cache from the `?` crawl
 - **v2**: `NativeWingClient` — TCP :2222, channel framing (escape `0xdf`), token dictionary built from definition-request crawl; enables metering and reliable transport, coexists with 24-client limit
 - **v2.x**: optional HTTP transport (`quarkus-mcp-server-http`, Streamable HTTP) for always-on server
 

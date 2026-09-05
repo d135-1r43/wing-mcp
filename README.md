@@ -4,9 +4,9 @@ An MCP server that exposes a Behringer WING Compact to LLM clients over OSC/UDP,
 set up by asking for it. See [`spec.md`](spec.md) for the design and [`CLAUDE.md`](CLAUDE.md) for the
 conventions this repo follows.
 
-Status: labelling a channel list, setting preamps and reading it all back work against real hardware,
-on top of the protocol layer, the transport and the tier-1 escape-hatch tools. Patching and scene
-recall are not built yet.
+Status: labelling, patching, preamps, filters, EQ, compression, monitor sends and reading it all back
+work against real hardware, on top of the protocol layer, the transport and the tier-1 escape-hatch
+tools. Scene recall and the schema cache are not built yet.
 
 This server configures the live console. Saving and recalling setups is the desk's job — scenes and
 SAVE — not this server's.
@@ -53,6 +53,9 @@ Then ask for what you want:
 > gain 22 on the hats and overheads, 48V on those three
 > high-pass everything except kick and bass
 > give the lead vocal a starting EQ and a gentle compressor
+> give the drummer his kit and the bass in wedge 3, pre-fader
+> what's in wedge 3?
+> channels 1-8 come from stage box A
 
 ## Starting points, not mixes
 
@@ -69,6 +72,13 @@ Two things the console does that the reports reflect:
   release; `LA`, being an optical compressor, has none of them and the console stops answering for
   them entirely. `set_compressor` sets the model first, asks what it now offers, and reports what it
   could not set instead of hanging on a parameter that no longer exists.
+
+## Patching moves the labels with it
+
+A channel's name, colour and icon come from the input it is patched to, so patching to a fresh socket
+shows that socket's labels rather than the ones that were there before — on a real desk, often
+something a previous show left behind. Label after patching, not before. `set_patch` reports what the
+strip shows once it has moved.
 
 ## Preamp gain
 
@@ -107,6 +117,9 @@ pale pink (17).
 | `set_filters` | Low cut and high cut for a list of channels — "high-pass everything except kick and bass at 80". |
 | `set_eq` | The six-band parametric EQ: gain, frequency, Q and shelf/peak per band. Bands not listed are left alone. |
 | `set_compressor` | Threshold, ratio, attack, release, makeup and model. Asks the console which parameters the loaded model has, and says which it does not. |
+| `set_sends` | Sets what each channel sends to a bus — a monitor wedge or an effect. Level, on, PRE/POST, pan. |
+| `read_sends` | Reads a bus back: which named channels are in it, at what level and mode. Read-only. |
+| `set_patch` | Patches channels to inputs — local sockets, AES50 stage boxes, StageConnect, or OFF. Writes the group before the socket. |
 | `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, gain, 48V, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
 | `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 
