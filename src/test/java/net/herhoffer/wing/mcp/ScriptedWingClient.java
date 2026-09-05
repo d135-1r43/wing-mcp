@@ -36,6 +36,11 @@ final class ScriptedWingClient implements WingClient
 	/** Swallow this many upcoming writes, the way UDP loses a datagram. */
 	int dropWrites;
 
+	/**
+	 * Round floats down to this grid on write, the way a stepped preamp does.
+	 */
+	private float snapTo;
+
 	boolean timeout;
 
 	String fault;
@@ -44,6 +49,24 @@ final class ScriptedWingClient implements WingClient
 	 * Makes {@code alias} report whatever {@code target} holds, like
 	 * /ch/N/$name and its source.
 	 */
+	/**
+	 * Makes float writes snap to a grid, the way the console's stepped gain
+	 * does.
+	 */
+	void snapFloatsTo(float step)
+	{
+		snapTo = step;
+	}
+
+	/**
+	 * Seeds a float parameter, which the console reports as display text plus a
+	 * typed value.
+	 */
+	void putFloat(String address, float value)
+	{
+		state.put(address, new WingReading(address, Float.toString(value), WingValue.of(value), 0.0f));
+	}
+
 	void mirror(String alias, String target)
 	{
 		mirrors.put(alias, target);
@@ -105,9 +128,15 @@ final class ScriptedWingClient implements WingClient
 			// Keep the value's own type: the console reports an int as an int,
 			// not as text. Names get
 			// truncated at 16 characters, the way the real console does.
-			WingValue stored = value instanceof WingValue.TextValue text && address.endsWith("/name")
-				? WingValue.of(truncate(text.value()))
-				: value;
+			WingValue stored = value;
+			if (value instanceof WingValue.TextValue text && address.endsWith("/name"))
+			{
+				stored = WingValue.of(truncate(text.value()));
+			}
+			else if (value instanceof WingValue.FloatValue number && snapTo > 0)
+			{
+				stored = WingValue.of((float)(Math.floor(number.value() / snapTo) * snapTo));
+			}
 			state.put(address, new WingReading(address, stored.toString(), stored,
 				stored instanceof WingValue.TextValue ? null : 0.0f));
 		}

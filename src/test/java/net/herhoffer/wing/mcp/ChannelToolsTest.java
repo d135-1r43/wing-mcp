@@ -23,7 +23,9 @@ class ChannelToolsTest
 	{
 		console = new ScriptedWingClient();
 		tools = new ChannelTools();
-		tools.wing = console;
+		Desk desk = new Desk();
+		desk.wing = console;
+		tools.desk = desk;
 	}
 
 	/**
@@ -241,6 +243,8 @@ class ChannelToolsTest
 		console.state.put("/ch/" + channel + "/fdr",
 			ScriptedWingClient.reading("/ch/" + channel + "/fdr", fader));
 		console.putInt("/ch/" + channel + "/mute", mute);
+		console.putFloat("/io/in/" + group + "/" + socket + "/g", 0.0f);
+		console.putInt("/io/in/" + group + "/" + socket + "/vph", 0);
 	}
 
 	@Test

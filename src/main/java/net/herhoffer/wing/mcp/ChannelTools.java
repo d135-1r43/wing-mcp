@@ -2,11 +2,9 @@ package net.herhoffer.wing.mcp;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
-import net.herhoffer.wing.transport.WingClient;
-import net.herhoffer.wing.transport.WingConsoleException;
-import net.herhoffer.wing.transport.WingTimeoutException;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
@@ -44,7 +42,7 @@ public class ChannelTools
 	private static final int WRITE_ATTEMPTS = 3;
 
 	@Inject
-	WingClient wing;
+	Desk desk;
 
 	@Tool(name = "label_channels", description = """
 		Name and colour a list of input channels on the Behringer WING — the labelling pass of a \
@@ -87,7 +85,7 @@ public class ChannelTools
 
 	@Tool(name = "read_channels", description = """
 		Read what is actually on the Behringer WING's input channels: what is patched, what each strip \
-		is called and coloured, where its fader sits and whether it is muted.
+		is called and coloured, where its fader sits, its preamp gain and 48V, and whether it is muted.
 
 		Answers "read me the input list", "what's patched to channel 12?" and "is anything muted?" \
 		without walking to the console. Reads only — it changes nothing.
@@ -139,29 +137,34 @@ public class ChannelTools
 		List<ChannelState> channels = new ArrayList<>();
 		for (int channel = first; channel <= last; channel++)
 		{
-			String name = read("/ch/" + channel + "/$name").text();
+			String name = desk.read("/ch/" + channel + "/$name").text();
 			if (name.isBlank() && !includeUnnamed)
 			{
 				continue;
 			}
-			channels.add(new ChannelState(channel, resolve(channel), name,
-				read("/ch/" + channel + "/$col").asInt(), read("/ch/" + channel + "/$icon").asInt(),
-				read("/ch/" + channel + "/fdr").text(), read("/ch/" + channel + "/mute").asInt() == 1));
+			InputSource source = desk.sourceOf(channel);
+			channels.add(new ChannelState(channel, source, name, desk.read("/ch/" + channel + "/$col").asInt(),
+				desk.read("/ch/" + channel + "/$icon").asInt(), desk.read("/ch/" + channel + "/fdr").text(),
+				desk.read("/ch/" + channel + "/mute").asInt() == 1,
+				source.isPatched() ? (double)desk.read(source.address("g")).asFloat() : null,
+				source.isPatched() ? desk.read(source.address("vph")).asInt() == 1 : null));
 		}
 		return channels;
 	}
 
 	private static String describeChannel(ChannelState channel)
 	{
-		return "ch %2d  %-8s %-18s %-14s %6s%s".formatted(channel.channel(),
+		String gain = channel.gain() == null ? "" : String.format(Locale.ROOT, "  gain %5.1f dB", channel.gain());
+		String phantom = Boolean.TRUE.equals(channel.phantom()) ? "  48V" : "";
+		return "ch %2d  %-8s %-18s %-14s %6s%s%s%s".formatted(channel.channel(),
 			channel.source().isPatched() ? channel.source() : "-", "\"" + channel.name() + "\"",
-			describe(channel.colour()), "-oo".equals(channel.fader()) ? "-oo" : channel.fader() + " dB",
-			channel.muted() ? "  MUTED" : "");
+			describe(channel.colour()), "-oo".equals(channel.fader()) ? "-oo" : channel.fader() + " dB", gain,
+			phantom, channel.muted() ? "  MUTED" : "");
 	}
 
 	private String plan(ChannelLabel label)
 	{
-		InputSource source = resolve(label.channel());
+		InputSource source = desk.sourceOf(label.channel());
 		String target = source.isPatched() ? source.address("name") : "/ch/" + label.channel() + "/name";
 		StringBuilder line = new StringBuilder(
 			"ch %d (%s): would set %s = \"%s\"".formatted(label.channel(), source, target, label.name()));
@@ -179,7 +182,7 @@ public class ChannelTools
 	private String apply(ChannelLabel label)
 	{
 		int channel = label.channel();
-		InputSource source = resolve(channel);
+		InputSource source = desk.sourceOf(channel);
 
 		// An unpatched channel has no source to label, so fall back to the
 		// channel's own fields, and
@@ -197,19 +200,19 @@ public class ChannelTools
 
 		for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++)
 		{
-			write(namePath, WingValue.of(label.name()));
+			desk.write(namePath, WingValue.of(label.name()));
 			Integer colour = label.color() == null ? null : WingColour.index(label.color());
 			if (colour != null)
 			{
-				write(colourPath, WingValue.of(colour));
+				desk.write(colourPath, WingValue.of(colour));
 			}
 			if (label.icon() != null)
 			{
-				write(iconPath, WingValue.of(label.icon()));
+				desk.write(iconPath, WingValue.of(label.icon()));
 			}
 
-			shownName = read(shownNamePath).text();
-			shownColour = read(shownColourPath).text();
+			shownName = desk.read(shownNamePath).text();
+			shownColour = desk.read(shownColourPath).text();
 
 			if (landed(shownName, wanted, shownColour, colour))
 			{
@@ -247,44 +250,6 @@ public class ChannelTools
 	{
 		return shownName.equals(wantedName)
 			&& (wantedColour == null || shownColour.equals(Integer.toString(wantedColour)));
-	}
-
-	private InputSource resolve(int channel)
-	{
-		try
-		{
-			return InputSource.of(wing, channel);
-		}
-		catch (WingTimeoutException e)
-		{
-			throw new ToolCallException("The console did not answer when asked what is patched to channel "
-				+ channel + ". It may be off or on another network.", e);
-		}
-	}
-
-	private net.herhoffer.wing.transport.WingReading read(String address)
-	{
-		try
-		{
-			return wing.get(address);
-		}
-		catch (WingConsoleException e)
-		{
-			throw new ToolCallException("The console rejected " + address + ": " + e.consoleMessage(), e);
-		}
-	}
-
-	private void write(String address, WingValue value)
-	{
-		try
-		{
-			wing.set(address, value);
-		}
-		catch (WingConsoleException e)
-		{
-			throw new ToolCallException(
-				"The console rejected the write to " + address + ": " + e.consoleMessage(), e);
-		}
 	}
 
 	private static void validate(ChannelLabel label)

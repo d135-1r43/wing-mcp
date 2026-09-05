@@ -44,6 +44,7 @@ The server configures the **live console**. Saving and recalling setups is the c
 | C12 | The surface strip shows the **source**, not the channel, while `/ch/N/clink` is 1 (the default). `/ch/N/{$name,$col,$icon}` are read-only and reflect what the strip actually renders; `/ch/N/{name,col,icon}` are per-channel overrides that stay invisible while linked | Confirm channel appearance on `$name`, never on `name` |
 | C13 | Building a channel list therefore means writing `/io/in/<grp>/<n>/{name,col,icon}`, with `<grp>`/`<n>` read from `/ch/N/in/conn/{grp,in}` | `set_channel` edits the source by default; `/ch/N/name` only on an explicit override request |
 | C15 | In a `,sfi` reply the third element is a **zero-based ordinal within the parameter's range**, not the value: socket 1 of `/ch/N/in/conn/in` reports 0, colour 1 reports 0, while `mute` and `icon` (ranges from 0) happen to agree. The display text carries the real value | `OscWingClient` derives ints from the display text; trusting the wire int silently addressed `/io/in/LCL/0` |
+| C18 | Preamp gain is **stepped as well as clamped**, and the grid differs per input type. A Compact's local preamps step 2.5 dB over -2.5..45.0: asking 18.5 gives 17.5, asking 12 gives 12.5, asking 60 gives 45.0 | Read-back must distinguish "the console snapped it" from "the write was lost" — three retries then report the value it settled on |
 | C17 | Every channel is patched to an input out of the box, so "is it patched" says nothing about whether a channel is in use. The **name** is the signal | `read_channels` filters on name, not on patching |
 | C16 | Writes are genuinely lost on a quiet LAN: labelling 8 channels dropped 2 of 16 messages on one run, and a repeat landed them | Semantic tools verify by read-back and resend; writes are idempotent so retrying is free |
 | C14 | Out-of-range values are **clamped, not rejected**: `/io/in/LCL/1/col = 99` silently became 18 (range 1..18) | Never treat a successful write as proof the value was accepted; the read-back is the truth. Pre-validate against the schema cache once it exists |
@@ -102,6 +103,7 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 
 | Tool | Purpose |
 |------|---------|
+| `set_preamp` | **Built.** Gain and 48V on `/io/in/<grp>/<n>/{g,vph}`, resolved via `/ch/N/in/conn`; verified per channel, distinguishing a step-snap from a lost write. Refuses gain outside -3..45.5 rather than letting the console clamp it |
 | `read_channels` | **Built.** Reads the input list back — source, `$name`, `$col`, fader, mute — filtered to named channels, since every channel ships patched. Reads the name first so a skipped channel costs one round trip, not five |
 | `label_channels` | **Built.** Names and colours a whole channel list in one call; writes to each channel's patched source, verifies against `/ch/N/$name`, retries lost datagrams, `dry_run` shows the plan. Touches nothing audible |
 | `set_channel` | Name, color, icon → written to the **source** (`/io/in/<grp>/<n>/…`, resolved via `/ch/N/in/conn`) so the linked strip shows them (C12/C13); plus source patch (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
@@ -156,7 +158,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 
 ## 10. Roadmap
 - **v1**: OSC/UDP, tiers 1+2, schema cache, scene recall
-- **v1.1**: watch/subscribe resources (fader/mute state push), preamp setup (gain, phantom)
+- **v1.1**: watch/subscribe resources (fader/mute state push), input patching
 - **v2**: `NativeWingClient` — TCP :2222, channel framing (escape `0xdf`), token dictionary built from definition-request crawl; enables metering and reliable transport, coexists with 24-client limit
 - **v2.x**: optional HTTP transport (`quarkus-mcp-server-http`, Streamable HTTP) for always-on server
 

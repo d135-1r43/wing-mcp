@@ -21,7 +21,7 @@ package net.herhoffer.wing.mcp;
  *            whether the channel is muted
  */
 public record ChannelState(int channel, InputSource source, String name, int colour, int icon, String fader,
-	boolean muted)
+	boolean muted, Double gain, Boolean phantom)
 {
 	public boolean isNamed()
 	{

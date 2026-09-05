@@ -4,9 +4,9 @@ An MCP server that exposes a Behringer WING Compact to LLM clients over OSC/UDP,
 set up by asking for it. See [`spec.md`](spec.md) for the design and [`CLAUDE.md`](CLAUDE.md) for the
 conventions this repo follows.
 
-Status: labelling a channel list and reading it back work against real hardware, on top of the
-protocol layer, the transport and the tier-1 escape-hatch tools. Preamp setup (gain, phantom),
-patching and scene recall are not built yet.
+Status: labelling a channel list, setting preamps and reading it all back work against real hardware,
+on top of the protocol layer, the transport and the tier-1 escape-hatch tools. Patching and scene
+recall are not built yet.
 
 This server configures the live console. Saving and recalling setups is the desk's job — scenes and
 SAVE — not this server's.
@@ -50,6 +50,16 @@ Then ask for what you want:
 > read me the input list
 > what's patched to channel 12?
 > is anything muted?
+> gain 22 on the hats and overheads, 48V on those three
+
+## Preamp gain
+
+Gain is stepped and clamped by the console, and each input type differs. A WING Compact's local
+preamps move in **2.5 dB steps from -2.5 to 45.0 dB**: ask for 18.5 and the desk settles on 17.5.
+`set_preamp` reports what actually landed rather than what was requested.
+
+48V can damage ribbon microphones and some unbalanced sources. `set_preamp` only switches phantom on
+for channels explicitly asked for, and leaves it alone when the setting is omitted.
 
 ## Colours
 
@@ -75,7 +85,8 @@ pale pink (17).
 |------|--------------|
 | `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
 | `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
-| `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
+| `set_preamp` | Sets preamp gain and 48V for a list of channels, on the input each is patched to. Verified per channel; reports the step the console settled on. Does not touch faders, mutes or patching. |
+| `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, gain, 48V, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
 | `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 
 These are the escape hatch, not the ergonomic surface — semantic tools (`set_channel`,
