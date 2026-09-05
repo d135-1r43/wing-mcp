@@ -1,0 +1,131 @@
+package net.herhoffer.wing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import net.herhoffer.wing.transport.FakeWing;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import io.quarkiverse.mcp.server.test.McpAssured;
+import io.quarkiverse.mcp.server.test.McpAssured.McpStdioTestClient;
+
+/**
+ * The whole server, over real stdio, against a fake console.
+ * <p>
+ * This is the only test that exercises what an MCP client actually gets: the
+ * packaged application is launched as a subprocess, spoken to in
+ * newline-delimited JSON-RPC, and pointed at a UDP responder on loopback
+ * instead of a desk. Everything in between — JSON schema generation, CDI
+ * wiring, configuration, the OSC codec, the retry loop — is the real thing.
+ * <p>
+ * Runs under failsafe, after the jar is built, and needs no hardware.
+ */
+class McpStdioIT
+{
+	private FakeWing console;
+
+	private McpStdioTestClient client;
+
+	@BeforeEach
+	void startConsoleAndServer()
+	{
+		console = FakeWing.start();
+		client = McpAssured.newStdioClient()
+			.setCommand("java", "-Dwing.ip=127.0.0.1",
+				"-Dwing.osc.port=" + console.endpoint().getPort(),
+				"-jar", "target/quarkus-app/quarkus-run.jar")
+			.setWorkingDirectory(Path.of(System.getProperty("user.dir")))
+			.build()
+			.connect();
+	}
+
+	@AfterEach
+	void stop()
+	{
+		if (client != null)
+		{
+			client.disconnect();
+		}
+		if (console != null)
+		{
+			console.close();
+		}
+	}
+
+	@Test
+	@DisplayName("every tool the server advertises is there, with a schema")
+	void advertisesItsTools()
+	{
+		client.when().toolsList(page -> {
+			List<String> names = page.tools().stream().map(tool -> tool.name()).sorted().toList();
+			assertEquals(List.of("label_channels", "read_channels", "read_sends", "set_compressor",
+				"set_eq", "set_filters", "set_patch", "set_preamp", "set_sends", "wing_get", "wing_set"),
+				names);
+		}).thenAssertResults();
+	}
+
+	@Test
+	@DisplayName("a read goes out as OSC and comes back as text a model can use")
+	void readsAParameter()
+	{
+		console.replyWithText("/ch/1/name", "Kick");
+
+		client.when().toolsCall("wing_get", Map.of("address", "/ch/1/name"), response -> {
+			assertFalse(response.isError());
+			assertEquals("/ch/1/name = Kick", response.firstContent().asText().text());
+		}).thenAssertResults();
+	}
+
+	@Test
+	@DisplayName("a guarded write is refused before it reaches the console")
+	void refusesAGuardedWriteWithoutConfirmation()
+	{
+		client.when()
+			.toolsCall("wing_set", Map.of("address", "/main/1/fdr", "value", "-10"), response -> {
+				assertTrue(response.isError());
+				assertTrue(response.firstContent().asText().text().contains("confirm=true"));
+			}).thenAssertResults();
+		assertEquals(List.of(), console.received(), "nothing may reach the desk");
+	}
+
+	@Test
+	@DisplayName("labelling writes to the patched source and confirms on what the strip shows")
+	void labelsAChannel()
+	{
+		console.replyWithText("/ch/1/in/conn/grp", "LCL");
+		console.replyWithInt("/ch/1/in/conn/in", "1", 0.0f, 0);
+		console.replyWithText("/io/in/LCL/1/name", "Kick");
+		console.replyWithInt("/io/in/LCL/1/col", "9", 0.5f, 8);
+		console.replyWithText("/ch/1/$name", "Kick");
+		console.replyWithInt("/ch/1/$col", "9", 0.5f, 8);
+
+		client.when()
+			.toolsCall("label_channels",
+				Map.of("labels", List.of(Map.of("channel", 1, "name", "Kick", "color", "red"))),
+				response -> {
+					assertFalse(response.isError(), response.firstContent().asText().text());
+					assertTrue(response.firstContent().asText().text().contains("\"Kick\""));
+					assertTrue(response.firstContent().asText().text().contains("red (9)"));
+				})
+			.thenAssertResults();
+	}
+
+	@Test
+	@DisplayName("a silent console is explained, not left as a hang")
+	void explainsAConsoleThatDoesNotAnswer()
+	{
+		client.when().toolsCall("wing_get", Map.of("address", "/ch/1/nothing"), response -> {
+			assertTrue(response.isError());
+			assertTrue(response.firstContent().asText().text().contains("did not answer"));
+		}).thenAssertResults();
+	}
+}

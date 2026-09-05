@@ -39,6 +39,11 @@ Test the transport against `FakeWing` (a real UDP responder on loopback, test sc
 `WingClient`: the transport's job *is* datagrams — drops, timeouts, stale and unsolicited packets —
 and mocking its own methods would test nothing. Mock `WingClient` when testing the layers above it.
 
+Test the MCP surface end to end with `McpStdioIT`, which is the extension's own `McpAssured` stdio
+client driving the packaged jar against a `FakeWing` on loopback. It runs under failsafe on `verify`
+and needs no hardware; a hand-rolled JSON-RPC shell script is not a substitute, and neither is a unit
+test of a tool class — only the integration test covers schema generation, CDI wiring and config.
+
 Prefer plain JUnit over `@QuarkusTest` wherever the code under test is framework-free — it is faster,
 and needing a container is a sign the layering slipped.
 

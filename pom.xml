@@ -16,7 +16,9 @@
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.version>3.39.2</quarkus.platform.version>
-        <skipITs>true</skipITs>
+        <!-- The stdio integration test needs no hardware: it drives the packaged app against a fake
+             console on loopback, which is the only test that exercises what an MCP client really gets. -->
+        <skipITs>false</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
 
@@ -59,6 +61,11 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkiverse.mcp</groupId>
+            <artifactId>quarkus-mcp-server-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

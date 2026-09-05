@@ -135,6 +135,39 @@ These are the escape hatch, not the ergonomic surface — semantic tools (`set_c
 Neither tool can save a scene or a show: the remote protocol only recalls them. To keep a change,
 press SAVE on the console.
 
+## Testing
+
+```
+./mvnw verify
+```
+
+Unit tests, the architecture rules, the fake-console transport tests, and one end-to-end integration
+test — `McpStdioIT` — that launches the packaged application as a subprocess, speaks real JSON-RPC to
+its stdin, and points it at a UDP responder on loopback instead of a desk. That last one is the only
+test that exercises what an MCP client actually gets: schema generation, CDI wiring, configuration,
+the codec and the retry loop, all of it real. No hardware needed.
+
+It uses `McpAssured` from `quarkus-mcp-server-test`, which is the extension's own testing API:
+
+```java
+McpStdioTestClient client = McpAssured.newStdioClient()
+    .setCommand("java", "-Dwing.ip=127.0.0.1", "-Dwing.osc.port=" + fake.getPort(),
+        "-jar", "target/quarkus-app/quarkus-run.jar")
+    .build().connect();
+
+client.when()
+    .toolsCall("wing_get", Map.of("address", "/ch/1/name"),
+        response -> assertEquals("/ch/1/name = Kick", response.firstContent().asText().text()))
+    .thenAssertResults();
+```
+
+### No Dev UI here
+
+Quarkus has one at `/q/dev-ui` in dev mode, and the MCP extension ships a card for it that lists tools
+and lets you invoke them. It only works for **HTTP-based transports**, and this server is stdio-only
+(spec §2), so `quarkus dev` gives you hot reload but no MCP card. Adding `quarkus-mcp-server-http`
+alongside stdio would bring it — that is a v2 decision, not a v1 one.
+
 ## Poke at it by hand
 
 ```

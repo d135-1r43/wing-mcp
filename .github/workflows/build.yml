@@ -24,6 +24,7 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
-      # Runs formatter:validate (validate phase) and the tests on the way.
+      # verify, not package: that also runs the stdio integration test, which drives the packaged
+      # application end to end against a fake console on loopback.
       - name: Build with Maven
-        run: ./mvnw -B package
+        run: ./mvnw -B verify

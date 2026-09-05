@@ -159,6 +159,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 - Integration: `FakeWing` — a real UDP responder on loopback (test scope) that records requests and
   replies from a script; can drop datagrams, delay replies, push unsolicited events and emit garbage,
   which is how the retry, timeout, correlation and resilience paths are covered
+- End-to-end: `McpStdioIT` — `McpAssured` stdio client launching the packaged jar against `FakeWing` on loopback, under failsafe on `verify`. Covers schema generation, CDI wiring and configuration, which no unit test does
 - Manual: MCP Inspector (`npx @modelcontextprotocol/inspector ./mvnw quarkus:run`); live console smoke tests on a safe channel (e.g. ch 40)
 
 ## 10. Roadmap

@@ -30,7 +30,7 @@ import net.herhoffer.wing.osc.OscMessage;
  * Not thread-safe to configure while a test is running; configure first, then
  * exercise the client.
  */
-final class FakeWing implements AutoCloseable
+public final class FakeWing implements AutoCloseable
 {
 	private final DatagramSocket socket;
 
@@ -63,7 +63,7 @@ final class FakeWing implements AutoCloseable
 	}
 
 	/** Starts a console on an ephemeral loopback port. */
-	static FakeWing start()
+	public static FakeWing start()
 	{
 		try
 		{
@@ -75,7 +75,7 @@ final class FakeWing implements AutoCloseable
 		}
 	}
 
-	InetSocketAddress endpoint()
+	public InetSocketAddress endpoint()
 	{
 		return new InetSocketAddress(InetAddress.getLoopbackAddress(), socket.getLocalPort());
 	}
@@ -84,7 +84,7 @@ final class FakeWing implements AutoCloseable
 	 * Answers a read the way the console does for a string or enum: {@code ,s}
 	 * with its display text.
 	 */
-	FakeWing replyWithText(String address, String text)
+	public FakeWing replyWithText(String address, String text)
 	{
 		return replyTo(address, text);
 	}
@@ -93,7 +93,7 @@ final class FakeWing implements AutoCloseable
 	 * Answers a read the way the console does for a float: {@code ,sff} of
 	 * display text, raw 0..1 position and value.
 	 */
-	FakeWing replyWithFloat(String address, String text, float raw, float value)
+	public FakeWing replyWithFloat(String address, String text, float raw, float value)
 	{
 		return replyTo(address, text, raw, value);
 	}
@@ -102,7 +102,7 @@ final class FakeWing implements AutoCloseable
 	 * Answers a read the way the console does for an int: {@code ,sfi} of
 	 * display text, raw 0..1 position and value.
 	 */
-	FakeWing replyWithInt(String address, String text, float raw, int value)
+	public FakeWing replyWithInt(String address, String text, float raw, int value)
 	{
 		return replyTo(address, text, raw, value);
 	}
@@ -111,7 +111,7 @@ final class FakeWing implements AutoCloseable
 	 * Answers a request with a fault on the /* address, the way the console
 	 * reports one.
 	 */
-	FakeWing failWith(String address, String consoleMessage)
+	public FakeWing failWith(String address, String consoleMessage)
 	{
 		replies.put(address, OscMessage.of("/*", consoleMessage));
 		return this;
@@ -121,7 +121,7 @@ final class FakeWing implements AutoCloseable
 	 * Answers requests for {@code address} with that address and these
 	 * arguments.
 	 */
-	FakeWing replyTo(String address, Object... arguments)
+	public FakeWing replyTo(String address, Object... arguments)
 	{
 		replies.put(address, OscMessage.of(address, arguments));
 		return this;
@@ -130,7 +130,7 @@ final class FakeWing implements AutoCloseable
 	/**
 	 * Answers requests for {@code address} with a completely different message.
 	 */
-	FakeWing replyWith(String address, OscMessage reply)
+	public FakeWing replyWith(String address, OscMessage reply)
 	{
 		replies.put(address, reply);
 		return this;
@@ -140,7 +140,7 @@ final class FakeWing implements AutoCloseable
 	 * Silently swallows the next {@code count} requests, as if the datagrams
 	 * were lost.
 	 */
-	FakeWing dropNext(int count)
+	public FakeWing dropNext(int count)
 	{
 		requestsToDrop.set(count);
 		return this;
@@ -149,7 +149,7 @@ final class FakeWing implements AutoCloseable
 	/**
 	 * Waits this long before answering, to drive the client past its timeout.
 	 */
-	FakeWing replyAfter(long millis)
+	public FakeWing replyAfter(long millis)
 	{
 		this.replyDelayMillis = millis;
 		return this;
@@ -159,7 +159,7 @@ final class FakeWing implements AutoCloseable
 	 * Sends these before the next scripted reply, imitating subscription
 	 * events.
 	 */
-	FakeWing pushBeforeReply(OscMessage... messages)
+	public FakeWing pushBeforeReply(OscMessage... messages)
 	{
 		unsolicited.addAll(Arrays.asList(messages));
 		return this;
@@ -169,7 +169,7 @@ final class FakeWing implements AutoCloseable
 	 * Sends these bytes before the next scripted reply, imitating a corrupt
 	 * packet.
 	 */
-	FakeWing pushGarbageBeforeReply(byte[] bytes)
+	public FakeWing pushGarbageBeforeReply(byte[] bytes)
 	{
 		rawGarbage.add(bytes);
 		return this;
@@ -180,7 +180,7 @@ final class FakeWing implements AutoCloseable
 	 * replies, so a test can line up a packet in the client's receive buffer
 	 * instead of racing it.
 	 */
-	void awaitRepliesSent(int count)
+	public void awaitRepliesSent(int count)
 	{
 		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
 		while (repliesSent.get() < count)
@@ -194,7 +194,7 @@ final class FakeWing implements AutoCloseable
 	}
 
 	/** Every request the console decoded, in arrival order. */
-	List<OscMessage> received()
+	public List<OscMessage> received()
 	{
 		return new ArrayList<>(received);
 	}
