@@ -75,11 +75,11 @@ class ChannelToolsTest
 			linkStripToSource(channel, "LCL", channel);
 		}
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 3, null),
-			new ChannelLabel(2, "Snare", 3, null), new ChannelLabel(3, "HiHat", 3, null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "green", null),
+			new ChannelLabel(2, "Snare", "green", null), new ChannelLabel(3, "HiHat", "green", null)), false);
 
-		assertEquals(List.of("/io/in/LCL/1/name=Kick", "/io/in/LCL/1/col=3", "/io/in/LCL/2/name=Snare",
-			"/io/in/LCL/2/col=3", "/io/in/LCL/3/name=HiHat", "/io/in/LCL/3/col=3"), console.writes);
+		assertEquals(List.of("/io/in/LCL/1/name=Kick", "/io/in/LCL/1/col=5", "/io/in/LCL/2/name=Snare",
+			"/io/in/LCL/2/col=5", "/io/in/LCL/3/name=HiHat", "/io/in/LCL/3/col=5"), console.writes);
 		assertEquals(3, report.lines().count());
 	}
 
@@ -155,11 +155,11 @@ class ChannelToolsTest
 	{
 		patch(1, "LCL", 1);
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 3, null)), true);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "green", null)), true);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("would set /io/in/LCL/1/name = \"Kick\""), report);
-		assertTrue(report.contains("colour 3"), report);
+		assertTrue(report.contains("green (5)"), report);
 	}
 
 	@Test
@@ -167,10 +167,38 @@ class ChannelToolsTest
 	void refusesValuesTheConsoleWouldSilentlyClamp()
 	{
 		ToolCallException thrown = assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", 99, null)), false));
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "puce", null)), false));
 
-		assertTrue(thrown.getMessage().contains("1-18"), thrown.getMessage());
+		assertTrue(thrown.getMessage().contains("9 red"), thrown.getMessage());
 		assertEquals(List.of(), console.writes);
+	}
+
+	@Test
+	@DisplayName("a colour can be named or given as its index")
+	void acceptsColoursByNameOrIndex()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+		patch(2, "LCL", 2);
+		linkStripToSource(2, "LCL", 2);
+
+		tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "red", null),
+			new ChannelLabel(2, "Snare", "9", null)), false);
+
+		assertTrue(console.writes.contains("/io/in/LCL/1/col=9"), console.writes.toString());
+		assertTrue(console.writes.contains("/io/in/LCL/2/col=9"), console.writes.toString());
+	}
+
+	@Test
+	@DisplayName("colour names are reported back, not bare indices")
+	void reportsColoursByName()
+	{
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
+
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "light blue", null)), false);
+
+		assertTrue(report.contains("sky (14)"), report);
 	}
 
 	@Test

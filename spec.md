@@ -165,4 +165,4 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 - Template format: raw node-dump JSON vs. curated per-channel schema — decide after first `save_template` implementation.
 - A *read* of a non-existent address gets no reply at all (verified: `/ch/40/nonsense` times out) rather than `NODE NOT FOUND`. So the `/*` error path is reachable for writes and node commands but not for bad reads — worth confirming what does trigger it before relying on it for validation.
 - `/ch/1/clink` returned to 1 on its own after the channel's own `name`/`col`/`icon` were reset to defaults. Pin down what re-links a channel before `set_channel` relies on the link staying put.
-- `/ch/40/col` answers display text `1` but int value `0`. The display form and the enum ordinal disagree for colours; find out which one `col` accepts on write before building colour into `set_channel`.
+- Colour names 1-18 were recovered by painting the palette across the strips and photographing the desk (see README); the console itself only reports `int [1..18]`. If Behringer ever reorders the palette, that table is the thing to re-check.

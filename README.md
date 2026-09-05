@@ -43,8 +43,26 @@ claude mcp add wing -- java -jar /Users/markus/git/wing-mcp/target/quarkus-app/q
 
 Then ask for what you want:
 
-> channels 1-8 are Kick, Snare, HiHat, Tom 1, Tom 2, OH L, OH R, Bass — drums in colour 3, bass in 7
+> channels 1-8 are Kick, Snare, HiHat, Tom 1, Tom 2, OH L, OH R, Bass — drums in red, bass in yellow
 > what's patched to channel 12?
+
+## Colours
+
+The console describes `col` only as `int [1..18]` and the manual prints the palette as a picture, so
+these names come from photographing a desk with 1-18 painted across its strips. Either a name or an
+index works.
+
+| | | | |
+|---|---|---|---|
+| 1 blue | 2 azure | 3 purple | 4 cyan |
+| 5 green | 6 lime | 7 yellow | 8 orange |
+| 9 red | 10 salmon | 11 pink | 12 magenta |
+| 13 gold | 14 sky | 15 tangerine | 16 mint |
+| 17 rose | 18 white | | |
+
+Synonyms that also work: violet/lavender (3), turquoise (4), yellow-green (6), coral (10),
+bright blue (2), dark yellow (13), light blue (14), dark orange (15), light green (16),
+pale pink (17).
 
 ## Tools
 
@@ -52,7 +70,7 @@ Then ask for what you want:
 |------|--------------|
 | `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
 | `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
-| `label_channels` | Names and colours a whole channel list in one call. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
+| `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 
 These are the escape hatch, not the ergonomic surface — semantic tools (`set_channel`,
 `recall_scene`, `apply_input_template`) come next.

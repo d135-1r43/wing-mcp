@@ -31,10 +31,6 @@ public class ChannelTools
 
 	private static final int NAME_LIMIT = 16;
 
-	private static final int FIRST_COLOUR = 1;
-
-	private static final int LAST_COLOUR = 18;
-
 	private static final int LAST_ICON = 999;
 
 	/**
@@ -96,7 +92,7 @@ public class ChannelTools
 			"ch %d (%s): would set %s = \"%s\"".formatted(label.channel(), source, target, label.name()));
 		if (label.color() != null)
 		{
-			line.append(", colour ").append(label.color());
+			line.append(", colour ").append(describe(WingColour.index(label.color())));
 		}
 		if (label.icon() != null)
 		{
@@ -127,9 +123,10 @@ public class ChannelTools
 		for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++)
 		{
 			write(namePath, WingValue.of(label.name()));
-			if (label.color() != null)
+			Integer colour = label.color() == null ? null : WingColour.index(label.color());
+			if (colour != null)
 			{
-				write(colourPath, WingValue.of(label.color()));
+				write(colourPath, WingValue.of(colour));
 			}
 			if (label.icon() != null)
 			{
@@ -139,10 +136,10 @@ public class ChannelTools
 			shownName = read(shownNamePath).text();
 			shownColour = read(shownColourPath).text();
 
-			if (landed(shownName, wanted, shownColour, label.color()))
+			if (landed(shownName, wanted, shownColour, colour))
 			{
-				String line = "ch %d (%s): \"%s\", colour %s".formatted(channel, source, shownName,
-					shownColour);
+				String line = "ch %d (%s): \"%s\", %s".formatted(channel, source, shownName,
+					describe(shownColour));
 				if (attempt > 1)
 				{
 					line += " (took %d attempts; a datagram was lost)".formatted(attempt);
@@ -153,8 +150,22 @@ public class ChannelTools
 			}
 		}
 
-		return "ch %d (%s): still shows \"%s\", colour %s after %d attempts — expected \"%s\". The console is not taking the write."
-			.formatted(channel, source, shownName, shownColour, WRITE_ATTEMPTS, wanted);
+		return "ch %d (%s): still shows \"%s\", %s after %d attempts — expected \"%s\". The console is not taking the write."
+			.formatted(channel, source, shownName, describe(shownColour), WRITE_ATTEMPTS, wanted);
+	}
+
+	/** Renders a colour the way an engineer reads it: "red (9)". */
+	private static String describe(Object colour)
+	{
+		try
+		{
+			int index = Integer.parseInt(colour.toString().trim());
+			return WingColour.nameOf(index) + " (" + index + ")";
+		}
+		catch (NumberFormatException notAnIndex)
+		{
+			return "colour " + colour;
+		}
 	}
 
 	private static boolean landed(String shownName, String wantedName, String shownColour, Integer wantedColour)
@@ -213,10 +224,10 @@ public class ChannelTools
 			throw new ToolCallException("Channel " + label.channel() + " has no name. Pass an empty string "
 				+ "to clear a label.");
 		}
-		if (label.color() != null && (label.color() < FIRST_COLOUR || label.color() > LAST_COLOUR))
+		if (label.color() != null && WingColour.index(label.color()) == null)
 		{
-			throw new ToolCallException("Colour " + label.color() + " is out of range for channel "
-				+ label.channel() + "; WING colours are " + FIRST_COLOUR + "-" + LAST_COLOUR + ". "
+			throw new ToolCallException("\"" + label.color() + "\" is not a WING colour for channel "
+				+ label.channel() + ". Use a name or an index: " + WingColour.allNames() + ". "
 				+ "The console silently clamps out-of-range values, so this is refused rather than sent.");
 		}
 		if (label.icon() != null && (label.icon() < 0 || label.icon() > LAST_ICON))

@@ -14,6 +14,6 @@ package net.herhoffer.wing.mcp;
  * @param icon
  *            WING icon index 0-999, or null to leave the icon alone
  */
-public record ChannelLabel(int channel, String name, Integer color, Integer icon)
+public record ChannelLabel(int channel, String name, String color, Integer icon)
 {
 }
