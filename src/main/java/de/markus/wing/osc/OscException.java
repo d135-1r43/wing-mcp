@@ -11,7 +11,6 @@ package de.markus.wing.osc;
  */
 public class OscException extends RuntimeException
 {
-
 	public OscException(String message)
 	{
 		super(message);

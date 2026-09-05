@@ -10,7 +10,6 @@ package de.markus.wing.transport;
  */
 public class WingTimeoutException extends WingException
 {
-
 	private final String address;
 
 	private final int attempts;

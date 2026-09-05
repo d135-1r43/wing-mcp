@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 class OscMessageTest
 {
-
 	@Test
 	void rejectsAddressesWithoutLeadingSlash()
 	{

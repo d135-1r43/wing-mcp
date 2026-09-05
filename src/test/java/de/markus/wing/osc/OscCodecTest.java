@@ -17,12 +17,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class OscCodecTest
 {
-
 	@Nested
 	@DisplayName("encode")
 	class Encode
 	{
-
 		@Test
 		void writesAddressTypeTagsAndArgumentsInOrder()
 		{
@@ -83,7 +81,6 @@ class OscCodecTest
 	@DisplayName("decode")
 	class Decode
 	{
-
 		@Test
 		void readsAddressAndArguments()
 		{
@@ -203,7 +200,6 @@ class OscCodecTest
 	@DisplayName("round trip")
 	class RoundTrip
 	{
-
 		@Test
 		void preservesEveryArgumentType()
 		{

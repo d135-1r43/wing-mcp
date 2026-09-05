@@ -10,7 +10,6 @@ package de.markus.wing.osc;
  */
 public enum OscType
 {
-
 	/**
 	 * 32-bit big-endian signed integer, tag {@code i}, carried as
 	 * {@link Integer}.

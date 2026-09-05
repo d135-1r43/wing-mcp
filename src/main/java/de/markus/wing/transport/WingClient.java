@@ -14,7 +14,6 @@ package de.markus.wing.transport;
  */
 public interface WingClient extends AutoCloseable
 {
-
 	/**
 	 * Reads one parameter and waits for the console's reply.
 	 *

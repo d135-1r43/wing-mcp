@@ -11,11 +11,9 @@ package de.markus.wing.transport;
  */
 public sealed interface WingValue
 {
-
 	/** An integer parameter, e.g. a mute state or an enum ordinal. */
 	record IntValue(int value) implements WingValue
 	{
-
 		@Override
 		public int asInt()
 		{
@@ -32,7 +30,6 @@ public sealed interface WingValue
 	/** A float parameter, e.g. a fader position in dB or a pan position. */
 	record FloatValue(float value) implements WingValue
 	{
-
 		@Override
 		public float asFloat()
 		{
@@ -49,7 +46,6 @@ public sealed interface WingValue
 	/** A string parameter, e.g. a channel name, a colour or an enum label. */
 	record TextValue(String value) implements WingValue
 	{
-
 		public TextValue
 		{
 			if (value == null)

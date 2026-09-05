@@ -26,7 +26,6 @@ import java.util.Objects;
  */
 public final class OscCodec
 {
-
 	private static final int ALIGNMENT = 4;
 
 	private static final String BUNDLE_PREFIX = "#bundle";

@@ -9,7 +9,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class OscTypeTest
 {
-
 	@ParameterizedTest
 	@CsvSource({ "i,INT32", "f,FLOAT32", "s,STRING", "b,BLOB" })
 	void mapsSupportedTags(char tag, OscType expected)

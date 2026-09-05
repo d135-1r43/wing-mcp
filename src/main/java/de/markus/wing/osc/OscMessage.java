@@ -21,7 +21,6 @@ import java.util.StringJoiner;
  */
 public final class OscMessage
 {
-
 	private final String address;
 
 	private final List<Object> arguments;

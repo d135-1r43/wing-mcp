@@ -25,7 +25,6 @@ import de.markus.wing.osc.OscMessage;
 @Timeout(value = 20, unit = TimeUnit.SECONDS)
 class OscWingClientTest
 {
-
 	private static final Duration SHORT_TIMEOUT = Duration.ofMillis(200);
 
 	private FakeWing console;

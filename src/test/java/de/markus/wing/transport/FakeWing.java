@@ -32,7 +32,6 @@ import de.markus.wing.osc.OscMessage;
  */
 final class FakeWing implements AutoCloseable
 {
-
 	private final DatagramSocket socket;
 
 	private final Thread responder;

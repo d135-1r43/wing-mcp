@@ -37,7 +37,6 @@ import de.markus.wing.osc.OscType;
  */
 public final class OscWingClient implements WingClient
 {
-
 	/** The console's OSC port (spec C1). */
 	public static final int DEFAULT_OSC_PORT = 2223;
 

@@ -10,7 +10,6 @@ package de.markus.wing.transport;
  */
 public class WingException extends RuntimeException
 {
-
 	public WingException(String message)
 	{
 		super(message);

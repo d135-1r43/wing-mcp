@@ -35,6 +35,21 @@ and mocking its own methods would test nothing. Mock `WingClient` when testing t
 Prefer plain JUnit over `@QuarkusTest` wherever the code under test is framework-free — it is faster,
 and needing a container is a sign the layering slipped.
 
+### Whitespace — no blank line after an opening brace
+
+The first member follows `{` directly, in classes, records, enums and methods alike:
+
+```java
+public final class OscCodec
+{
+	private static final int ALIGNMENT = 4;
+```
+
+The Eclipse profile already says so (`blank_lines_before_first_class_body_declaration=0`,
+`number_of_blank_lines_at_beginning_of_method_body=0`), but `number_of_empty_lines_to_preserve=1`
+means `formatter:format` *preserves* a blank line you wrote there rather than deleting it — the build
+will not catch this one for you. Don't write it in the first place.
+
 ### Commit messages — always gitmoji
 
 Every commit message starts with a [gitmoji](https://gitmoji.dev) emoji, followed by a short imperative subject:
