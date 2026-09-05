@@ -1,0 +1,150 @@
+# wing-mcp — MCP Server for Behringer WING Compact
+
+## 1. Purpose
+
+MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Code) for AI-driven console configuration: channel setup, routing, sends, show/scene control. Primary use case: fast, consistent multi-band changeover setup (fixed input list, per-band templates).
+
+## 2. Scope
+
+### In scope (v1)
+- Read/write access to the full WING parameter tree via OSC/UDP
+- Semantic tools for channel setup, routing, sends, mute groups
+- Scene *recall* and show state (read-only + navigation)
+- Schema discovery and validation
+- Band template storage and replay (server-side JSON)
+
+### Out of scope
+- Scene/show *creation* on the console — not supported by the remote protocol (recall only). Workaround: server-side templates, console SAVE pressed manually.
+- Metering (needs native TCP; v2)
+- Audio, WING-LIVE, firmware management
+- REST/HTTP surface (stdio transport only in v1)
+
+## 3. Constraints (protocol facts, WING Remote Protocols v3.1)
+
+> Reference document: `doc/WING_Remote-Protocols-3.1-03.pdf` (38 MB, git-ignored — not in the repo).
+> Obtain it from the Behringer/Music Tribe WING download page and drop it into `doc/` before working on
+> protocol details; every constraint below is sourced from it.
+
+| # | Constraint | Consequence |
+|---|-----------|-------------|
+| C1 | Console offers exactly 3 interfaces: native binary TCP :2222 (max 24 clients), OSC UDP :2223, MIDI. No HTTP/REST/WebSocket. | v1 = OSC/UDP; native TCP is v2 upgrade path |
+| C2 | Only **one** OSC event subscription console-wide; renewal required <10 s | Scheduler-based renewal; degrade to polling if another OSC client (rare) steals it |
+| C3 | UDP = no delivery guarantee | Verify-after-write for critical params; idempotent batches |
+| C4 | Scene API: `/$ctl/lib` exposes `$scenes`, `$actidx`, `$active`, `$actshow`, `$actionidx`, `$action` (GO/NEXT/PREV/GONEXT/GOPREV/GOTAG) — recall only | No `save_scene` tool; expose limitation in tool descriptions |
+| C5 | `$savenow` writes to flash | Never call in loops; guard rail in code |
+| C6 | Node dumps: `,s *` = snapshot-equivalent data, `?` = parameter descriptions (type/range/enum), `#` = both | `?` crawl at startup → schema cache |
+| C7 | Console applies each OSC message immediately | Order-sensitive batches (e.g. `conn/grp` before `conn/in`) sent back-to-back |
+| C8 | Discovery: broadcast `WING?` to UDP :2222 → `WING,<ip>,<name>,<model>,<serial>,<fw>` | `discover_console` tool; static/reserved IP preferred |
+
+## 4. Architecture
+
+```
+Claude (MCP client)
+   │ stdio (JSON-RPC)
+┌──▼───────────────────────────────┐
+│ wing-mcp (Quarkus)               │
+│  @Tool / @Resource layer         │
+│  ├─ Semantic tools (validated)   │
+│  ├─ Low-level escape hatch       │
+│  ├─ Template engine (JSON)       │
+│  ├─ SchemaCache (from ? crawl)   │
+│  └─ WingClient (interface)       │
+│      └─ OscWingClient (v1)       │
+│      └─ NativeWingClient (v2)    │
+└──┬───────────────────────────────┘
+   │ OSC / UDP :2223
+┌──▼──────────┐
+│ WING Compact│
+└─────────────┘
+```
+
+### 4.1 Transport layer (`WingClient`)
+- Interface abstracting transport; OSC/UDP implementation in v1, native TCP binary (:2222) as drop-in v2.
+- OSC codec hand-written (~100 LOC): padded addresses, type tags `,s ,i ,f`, big-endian payloads, blob replies. No external OSC library.
+- Request/response: OSC is stateless → per-address correlation map, configurable timeout (default 500 ms), single retry.
+- `DatagramChannel` (blocking NIO) in a CDI bean.
+
+### 4.2 Schema cache
+- On startup (lazy on first tool call): crawl tree with `?` requests → types, ranges, enums, read-only flags.
+- Persisted to local JSON; invalidated on firmware version change (from discovery reply).
+- Used for: pre-send validation, `wing://schema` resource, value coercion.
+
+### 4.3 Subscription/keepalive
+- `@Scheduled(every = "8s")` renewal of OSC subscription (`/*S~`) while any watch is active.
+- If events stop arriving (C2 conflict): log, fall back to on-demand polling. No hard failure.
+
+## 5. MCP Surface
+
+### 5.1 Tools — Tier 1: escape hatch
+| Tool | Args | Behavior |
+|------|------|----------|
+| `wing_get` | `address` | Single parameter read |
+| `wing_set` | `address`, `value` | Validated write (type/range from schema cache); refuses read-only and `$savenow` |
+| `wing_dump` | `node` | `,s *` subtree dump as JSON |
+
+### 5.2 Tools — Tier 2: semantic
+All validate against schema cache, support `dry_run` (returns OSC messages without sending), return applied values (read-back).
+
+| Tool | Purpose |
+|------|---------|
+| `set_channel` | Name, color, icon, source (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
+| `set_preamp` | SD16/local gain, phantom, mode via `/io/in/<grp>/<n>/...` |
+| `set_bus_send` | `/ch/N/send/M/{on,lvl,mode,pre}` |
+| `set_output` | `/io/out/<grp>/<n>/{grp,in}` output patching |
+| `mute_group` | Mute group state |
+| `recall_scene` | Set `$actionidx`, then `$action GO`; also `next`/`prev`/`go_tag` variants |
+| `apply_input_template` | Replay a stored band template (~150 msgs, <1 s LAN); ordered, chunked, verified |
+| `save_template` | Dump current channel/preamp/routing state → server-side JSON template |
+| `discover_console` | `WING?` broadcast; returns ip/name/model/serial/fw |
+
+Confirmation required (MCP elicitation or two-step confirm arg): writes to `/main/*/fdr`, `/main/*/mute`, matrix faders/mutes, `/io/altsw`.
+
+### 5.3 Resources
+| URI | Content |
+|-----|---------|
+| `wing://schema` | Cached parameter tree with types/ranges/enums |
+| `wing://state/{node}` | Live dump of a node (ch/bus/mtx/io) |
+| `wing://show` | Current show, scene list, active scene index |
+| `wing://templates` | Stored band templates |
+
+### 5.4 Prompts
+- `changeover(band)` — guided flow: recall template → verify → remind to press SAVE on console for a console-side snapshot.
+
+## 6. Tool design rules
+- `@ToolArg` descriptions carry explicit value ranges, units, and examples (primary lever for LLM reliability).
+- Few, capable tools over many micro-tools.
+- Every tool description states hard limitations where relevant (e.g. "cannot create scenes on the console").
+- Errors returned as structured, actionable messages (address, sent value, allowed range).
+
+## 7. Configuration
+
+```properties
+# application.properties
+wing.ip=192.168.1.10        # or "auto" → discovery broadcast
+wing.osc.port=2223
+wing.timeout=500ms
+wing.templates.dir=./templates
+```
+
+Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-Link TL-WR902AC), Mac Ethernet static w/o gateway, WiFi for internet. Config difference = `wing.ip` only.
+
+## 8. Tech stack
+- Java 21, Quarkus (current platform BOM at create time)
+- Extensions: `quarkus-mcp-server-stdio` (Quarkiverse), `quarkus-jackson`, `quarkus-scheduler`
+- No REST, no langchain4j, no OSC library
+- stdio rule: no writes to stdout outside MCP framing (Quarkus logging → stderr)
+
+## 9. Testing
+- Unit: OSC codec (encode/decode round-trips, padding, blob parsing)
+- Integration: fake WING (UDP echo responder replaying captured `?`/`*` dumps)
+- Manual: MCP Inspector (`npx @modelcontextprotocol/inspector ./mvnw quarkus:run`); live console smoke tests on a safe channel (e.g. ch 40)
+
+## 10. Roadmap
+- **v1**: OSC/UDP, tiers 1+2, schema cache, templates, scene recall
+- **v1.1**: watch/subscribe resources (fader/mute state push), template diffing
+- **v2**: `NativeWingClient` — TCP :2222, channel framing (escape `0xdf`), token dictionary built from definition-request crawl; enables metering and reliable transport, coexists with 24-client limit
+- **v2.x**: optional HTTP transport (`quarkus-mcp-server-http`, Streamable HTTP) for always-on server
+
+## 11. Open questions
+- Does any Custom Control function trigger a console-side snapshot save (→ would enable remote SAVE via CC over OSC)? Verify against manual; if yes, add `trigger_console_save` tool.
+- Template format: raw node-dump JSON vs. curated per-channel schema — decide after first `save_template` implementation.
