@@ -79,6 +79,73 @@ Reformat before committing:
 ./mvnw formatter:format
 ```
 
+## Working with the console
+
+### The desk is the source of truth, not the manual and not your assumptions
+
+Every assumption about the WING that was not checked against hardware turned out wrong. Reads do not
+return a bare value; errors come back on a different address; an int on the wire is not the value;
+a name written to a channel is invisible; every channel is patched out of the box; gain is stepped,
+not continuous. All of it is in `spec.md` as C9-C18 — read those before designing anything new.
+
+So: **probe the desk first, read the manual second, write code third.** The cost of a probe is
+seconds; the cost of building on a wrong assumption is a layer.
+
+### Getting answers out of the console and the manual
+
+```
+pdftotext -layout doc/WING_Remote-Protocols-3.1-03.pdf /tmp/wing.txt
+```
+
+The parameter tables (search for `^/ch/1/` or `^/io/in/LCL/1/`) list every address with its type and
+range, and are the authoritative source for what exists.
+
+The console also describes itself — send a node address with a `,s ?` argument and it answers with
+each parameter's type, range and enum values:
+
+```
+/io/in/LCL/1 ,s ?   ->   g  lin [-2.5 .. 45.0 dB], 20 steps
+                         vph  int [0 .. 1]
+```
+
+That is per-desk truth, better than the manual where they disagree. It is also the basis for the
+schema cache when that gets built.
+
+### Confirm on what the surface shows
+
+Read back the `$`-prefixed mirrors — `/ch/N/$name`, `$col`, `$icon` — never the writable field. They
+are what the strip actually renders. A write to `/ch/N/name` succeeds and stays invisible while the
+channel is linked to its source, which is the normal case.
+
+### Every write needs a read-back
+
+Roughly 10-25% of writes are lost on a quiet LAN. Read back, resend, and say when a datagram went
+missing. When the read-back disagrees with what was asked for, distinguish the three cases:
+
+- **changed, but not to the requested value** — the console snapped it to a step or clamped it to a
+  range. Report what it settled on; do not call it a failure.
+- **unchanged after several attempts** — a genuinely lost or refused write.
+- **already the requested value** — success, not a failure. Compare against what was *asked for*, not
+  against the value before the write.
+
+### Nothing that makes sound, unless asked
+
+Labels, colours and icons are free to write. Gain changes level; 48V can destroy a ribbon mic; main
+and matrix faders can silence or blast a room. Tools touch those only for channels named explicitly,
+and `wing_set` refuses `$savenow` and guards `/main/*`, `/mtx/*` and `/io/altsw` behind a confirmation.
+
+## Editing this repo
+
+- **Anchor scripted edits on code, not on comments.** `formatter:format` reflows javadoc and line
+  comments, so a `sed`/python replacement anchored on comment text matches nothing after the first
+  format and fails silently. Assert that your replacement applied.
+- **Test doubles must preserve `WingValue` types.** Flattening an int to text in the fake client
+  produced two bogus failures that looked like tool bugs. The console reports an int as an int.
+- **Talk in capabilities, not layers.** When reporting progress, say what the user can now do with
+  the desk. Package names and OSC addresses are implementation detail and were explicitly unwelcome.
+
 ## Notes
 
 - `doc/*.pdf` (the WING Remote Protocols reference) is git-ignored — keep it local, never commit it.
+- The console at `wing.ip` is a real desk on a real LAN. Anything written to it is heard or seen by
+  whoever is standing at it; put it back the way you found it unless asked to leave a change.
