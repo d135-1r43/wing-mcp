@@ -20,7 +20,7 @@ The server configures the **live console**. Saving and recalling setups is the c
 - Storing setups on this server. Saving and recalling belongs to the console; a server-side copy would be a second, weaker filing system that only works when this laptop is present.
 - Metering (needs native TCP; v2)
 - Audio, WING-LIVE, firmware management
-- REST/HTTP surface (stdio transport only in v1)
+- A public HTTP surface. The HTTP transport is enabled in **dev mode only**, for the Dev UI at `/q/dev-ui`, which cannot see a stdio server; the packaged application is stdio-only and binds no port
 
 ## 3. Constraints (protocol facts, WING Remote Protocols v3.1)
 
@@ -150,7 +150,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 
 ## 8. Tech stack
 - Java 21, Quarkus (current platform BOM at create time)
-- Extensions: `quarkus-mcp-server-stdio` (Quarkiverse), `quarkus-jackson`, `quarkus-scheduler`
+- Extensions: `quarkus-mcp-server-stdio` (Quarkiverse), `quarkus-mcp-server-http` (dev only, for the Dev UI), `quarkus-jackson`, `quarkus-scheduler`
 - No REST, no langchain4j, no OSC library
 - stdio rule: no writes to stdout outside MCP framing (Quarkus logging → stderr)
 
@@ -166,7 +166,7 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 - **v1**: OSC/UDP, tiers 1+2, schema cache, scene recall
 - **v1.1**: watch/subscribe resources (fader/mute state push), schema cache from the `?` crawl
 - **v2**: `NativeWingClient` — TCP :2222, channel framing (escape `0xdf`), token dictionary built from definition-request crawl; enables metering and reliable transport, coexists with 24-client limit
-- **v2.x**: optional HTTP transport (`quarkus-mcp-server-http`, Streamable HTTP) for always-on server
+- **v2.x**: HTTP transport in production too (it is already present for dev), for an always-on server
 
 ## 11. Open questions
 - `/$ctl/$globals/$savenow` ("Save console data now") commits the console's working state to flash, so it survives a power cycle — but it creates no scene and no show; `/$ctl/lib/$scenes` is read-only. Worth deciding whether to expose it as an explicit `persist_to_console` tool, given the manual's flash-wear warning against looping it.

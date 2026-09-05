@@ -161,12 +161,19 @@ client.when()
     .thenAssertResults();
 ```
 
-### No Dev UI here
+### Dev UI
 
-Quarkus has one at `/q/dev-ui` in dev mode, and the MCP extension ships a card for it that lists tools
-and lets you invoke them. It only works for **HTTP-based transports**, and this server is stdio-only
-(spec §2), so `quarkus dev` gives you hot reload but no MCP card. Adding `quarkus-mcp-server-http`
-alongside stdio would bring it — that is a v2 decision, not a v1 one.
+```
+./mvnw quarkus:dev
+```
+
+Then http://localhost:8080/q/dev-ui — the **MCP Server - HTTP** card lists every tool with its
+description and argument count, and lets you invoke one from the browser.
+
+The Dev UI cannot see a stdio server, so dev mode runs the HTTP transport instead: stdio is switched
+off there (it would fight the dev console for stdin) and CORS is enabled (the card calls `/mcp` from
+the browser). The packaged application is the other way round — stdio only, HTTP off, no port bound —
+so how a desktop client runs it does not change.
 
 ## Poke at it by hand
 
