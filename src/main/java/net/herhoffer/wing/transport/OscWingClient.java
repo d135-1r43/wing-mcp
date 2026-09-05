@@ -16,7 +16,6 @@ import org.jboss.logging.Logger;
 import net.herhoffer.wing.osc.OscCodec;
 import net.herhoffer.wing.osc.OscException;
 import net.herhoffer.wing.osc.OscMessage;
-import net.herhoffer.wing.osc.OscType;
 
 /**
  * {@link WingClient} over OSC/UDP — the v1 transport.
@@ -49,6 +48,15 @@ public final class OscWingClient implements WingClient
 	 * Large enough for a node dump, which the console sends as a single
 	 * datagram.
 	 */
+	/** The console reports errors here, not on the address that failed. */
+	private static final String ERROR_ADDRESS = "/*";
+
+	/**
+	 * What the console says on {@link #ERROR_ADDRESS} when a node command
+	 * succeeded.
+	 */
+	private static final String ACKNOWLEDGEMENT = "OK";
+
 	private static final int RECEIVE_BUFFER_BYTES = 64 * 1024;
 
 	private static final Logger LOG = Logger.getLogger(OscWingClient.class);
@@ -106,14 +114,23 @@ public final class OscWingClient implements WingClient
 	}
 
 	@Override
-	public WingValue get(String address)
+	public WingReading get(String address)
 	{
 		OscMessage reply = exchange(OscMessage.of(address));
-		if (reply.size() != 1)
+		// The console answers ,s for strings and enums, ,sff for floats and
+		// ,sfi for ints, always
+		// leading with its own display text (protocol v3.1, "Reading (Get)
+		// Parameter and Node data").
+		return switch (reply.typeTags())
 		{
-			throw new WingException("Expected exactly one value in the reply to " + address + " but got " + reply);
-		}
-		return toWingValue(reply.arguments().get(0), address);
+			case ",s" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.stringAt(0)), null);
+			case ",sff" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.floatAt(2)),
+				reply.floatAt(1));
+			case ",sfi" -> new WingReading(address, reply.stringAt(0), WingValue.of(reply.intAt(2)),
+				reply.floatAt(1));
+			default -> throw new WingException("Unexpected reply shape for " + address + ": " + reply
+				+ "; expected ,s or ,sff or ,sfi");
+		};
 	}
 
 	@Override
@@ -227,8 +244,25 @@ public final class OscWingClient implements WingClient
 			{
 				return reply;
 			}
+			if (reply.address().equals(ERROR_ADDRESS))
+			{
+				String consoleMessage = consoleMessageOf(reply);
+				// "OK" acknowledges a node write; only a real complaint ends
+				// the exchange.
+				if (!ACKNOWLEDGEMENT.equals(consoleMessage))
+				{
+					throw new WingConsoleException(address, consoleMessage);
+				}
+				continue;
+			}
 			LOG.tracef("Skipping unrelated packet %s while waiting for %s", reply.address(), address);
 		}
+	}
+
+	private static String consoleMessageOf(OscMessage error)
+	{
+		return error.size() == 1 && error.arguments().get(0) instanceof String message ? message
+			: "unreadable error reply " + error;
 	}
 
 	private void send(OscMessage message)
@@ -254,15 +288,4 @@ public final class OscWingClient implements WingClient
 		};
 	}
 
-	private static WingValue toWingValue(Object argument, String address)
-	{
-		return switch (OscType.ofValue(argument))
-		{
-			case INT32 -> WingValue.of((Integer)argument);
-			case FLOAT32 -> WingValue.of((Float)argument);
-			case STRING -> WingValue.of((String)argument);
-			case BLOB -> throw new WingException(
-				"Got a blob for " + address + "; blobs carry node dumps, read them with dump()");
-		};
-	}
 }

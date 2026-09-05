@@ -81,6 +81,43 @@ final class FakeWing implements AutoCloseable
 	}
 
 	/**
+	 * Answers a read the way the console does for a string or enum: {@code ,s}
+	 * with its display text.
+	 */
+	FakeWing replyWithText(String address, String text)
+	{
+		return replyTo(address, text);
+	}
+
+	/**
+	 * Answers a read the way the console does for a float: {@code ,sff} of
+	 * display text, raw 0..1 position and value.
+	 */
+	FakeWing replyWithFloat(String address, String text, float raw, float value)
+	{
+		return replyTo(address, text, raw, value);
+	}
+
+	/**
+	 * Answers a read the way the console does for an int: {@code ,sfi} of
+	 * display text, raw 0..1 position and value.
+	 */
+	FakeWing replyWithInt(String address, String text, float raw, int value)
+	{
+		return replyTo(address, text, raw, value);
+	}
+
+	/**
+	 * Answers a request with a fault on the /* address, the way the console
+	 * reports one.
+	 */
+	FakeWing failWith(String address, String consoleMessage)
+	{
+		replies.put(address, OscMessage.of("/*", consoleMessage));
+		return this;
+	}
+
+	/**
 	 * Answers requests for {@code address} with that address and these
 	 * arguments.
 	 */

@@ -48,32 +48,46 @@ class OscWingClientTest
 	@Test
 	void readsAnIntegerParameter()
 	{
-		console.replyTo("/ch/1/mute", 1);
+		console.replyWithInt("/ch/1/mute", "1", 1.0f, 1);
 
-		assertEquals(1, client.get("/ch/1/mute").asInt());
+		WingReading reading = client.get("/ch/1/mute");
+
+		assertEquals(1, reading.asInt());
+		assertEquals("1", reading.text());
+		assertEquals(1.0f, reading.normalised().orElseThrow());
 	}
 
 	@Test
 	void readsAFloatParameter()
 	{
-		console.replyTo("/ch/1/fdr", -10.5f);
+		// The shape the console really sends: ,sff of display text, raw 0..1,
+		// dB value.
+		console.replyWithFloat("/ch/1/fdr", "-10.5", 0.5975f, -10.5f);
 
-		assertEquals(-10.5f, client.get("/ch/1/fdr").asFloat());
+		WingReading reading = client.get("/ch/1/fdr");
+
+		assertEquals(-10.5f, reading.asFloat());
+		assertEquals("-10.5", reading.text());
+		assertEquals(0.5975f, reading.normalised().orElseThrow());
 	}
 
 	@Test
 	void readsAStringParameter()
 	{
-		console.replyTo("/ch/1/name", "Kick In");
+		console.replyWithText("/ch/1/name", "Kick In");
 
-		assertEquals("Kick In", client.get("/ch/1/name").asText());
+		WingReading reading = client.get("/ch/1/name");
+
+		assertEquals("Kick In", reading.asText());
+		assertEquals("Kick In", reading.text());
+		assertTrue(reading.normalised().isEmpty(), "strings and enums have no raw position");
 	}
 
 	@Test
 	@DisplayName("a read sends the bare address, with no arguments")
 	void readSendsABareAddress()
 	{
-		console.replyTo("/ch/1/name", "Kick In");
+		console.replyWithText("/ch/1/name", "Kick In");
 
 		client.get("/ch/1/name");
 
@@ -96,7 +110,7 @@ class OscWingClientTest
 	void dumpRequestsTheNodeAndReturnsRawText()
 	{
 		String payload = "/ch/1 %....... name=\"Kick In\" fdr=-10.5";
-		console.replyTo("/ch/1", payload);
+		console.replyWithText("/ch/1", payload);
 
 		assertEquals(payload, client.dump("/ch/1"));
 		assertEquals(List.of(OscMessage.of("/ch/1", "*")), console.received());
@@ -114,7 +128,7 @@ class OscWingClientTest
 	@DisplayName("a dropped request is retried, so a single lost datagram is invisible")
 	void retriesOnceWhenTheRequestIsLost()
 	{
-		console.replyTo("/ch/1/name", "Kick In").dropNext(1);
+		console.replyWithText("/ch/1/name", "Kick In").dropNext(1);
 
 		assertEquals("Kick In", client.get("/ch/1/name").asText());
 		assertEquals(2, console.received().size(), "the request should have been sent twice");
@@ -123,7 +137,7 @@ class OscWingClientTest
 	@Test
 	void givesUpAfterTheConfiguredNumberOfAttempts()
 	{
-		console.replyTo("/ch/1/name", "Kick In").dropNext(5);
+		console.replyWithText("/ch/1/name", "Kick In").dropNext(5);
 
 		WingTimeoutException thrown = assertThrows(WingTimeoutException.class, () -> client.get("/ch/1/name"));
 
@@ -136,7 +150,7 @@ class OscWingClientTest
 	@Test
 	void honoursTheConfiguredTimeoutBudget()
 	{
-		console.replyTo("/ch/1/name", "Kick In").replyAfter(SHORT_TIMEOUT.toMillis() * 4);
+		console.replyWithText("/ch/1/name", "Kick In").replyAfter(SHORT_TIMEOUT.toMillis() * 4);
 
 		long startedAt = System.nanoTime();
 		assertThrows(WingTimeoutException.class, () -> client.get("/ch/1/name"));
@@ -153,7 +167,7 @@ class OscWingClientTest
 	@DisplayName("unsolicited events arriving mid-exchange are skipped, not mistaken for the reply")
 	void ignoresPacketsForOtherAddresses()
 	{
-		console.replyTo("/ch/1/name", "Kick In").pushBeforeReply(OscMessage.of("/$stat/solo", 1),
+		console.replyWithText("/ch/1/name", "Kick In").pushBeforeReply(OscMessage.of("/$stat/solo", 1),
 			OscMessage.of("/ch/2/fdr", -3.0f));
 
 		assertEquals("Kick In", client.get("/ch/1/name").asText());
@@ -162,7 +176,7 @@ class OscWingClientTest
 	@Test
 	void survivesAnUndecodablePacketWhileWaiting()
 	{
-		console.replyTo("/ch/1/name", "Kick In").pushGarbageBeforeReply(new byte[] { 'n', 'o', 'p', 'e' });
+		console.replyWithText("/ch/1/name", "Kick In").pushGarbageBeforeReply(new byte[] { 'n', 'o', 'p', 'e' });
 
 		assertEquals("Kick In", client.get("/ch/1/name").asText());
 	}
@@ -173,39 +187,53 @@ class OscWingClientTest
 	{
 		// The first read times out; its answer arrives afterwards and sits in
 		// the client's receive buffer.
-		console.replyTo("/ch/1/name", "Late").replyAfter(SHORT_TIMEOUT.toMillis() * 3);
+		console.replyWithText("/ch/1/name", "Late").replyAfter(SHORT_TIMEOUT.toMillis() * 3);
 		assertThrows(WingTimeoutException.class, () -> client.get("/ch/1/name"));
 		console.awaitRepliesSent(1);
 
-		console.replyAfter(0).replyTo("/ch/2/name", "Fresh");
+		console.replyAfter(0).replyWithText("/ch/2/name", "Fresh");
 
 		assertEquals("Fresh", client.get("/ch/2/name").asText());
 	}
 
 	@Test
-	void rejectsRepliesWithTheWrongNumberOfValues()
+	@DisplayName("a reply shape the protocol does not define is refused, not guessed at")
+	void rejectsUnknownReplyShapes()
 	{
-		console.replyWith("/ch/1/name", OscMessage.of("/ch/1/name", "a", "b"));
+		console.replyWith("/ch/1/name", OscMessage.of("/ch/1/name", 1, 2));
 
 		WingException thrown = assertThrows(WingException.class, () -> client.get("/ch/1/name"));
 
-		assertTrue(thrown.getMessage().contains("exactly one value"), thrown.getMessage());
+		assertTrue(thrown.getMessage().contains("Unexpected reply shape"), thrown.getMessage());
 	}
 
 	@Test
-	void rejectsABlobWhereASingleValueWasExpected()
+	@DisplayName("console faults arrive on /*, not on the address that failed")
+	void surfacesConsoleErrorsInsteadOfTimingOut()
 	{
-		console.replyWith("/ch/1/name", OscMessage.of("/ch/1/name", new byte[] { 1, 2 }));
+		console.failWith("/ch/1/nme", "NODE NOT FOUND");
 
-		WingException thrown = assertThrows(WingException.class, () -> client.get("/ch/1/name"));
+		WingConsoleException thrown = assertThrows(WingConsoleException.class, () -> client.get("/ch/1/nme"));
 
-		assertTrue(thrown.getMessage().contains("dump()"), thrown.getMessage());
+		assertEquals("NODE NOT FOUND", thrown.consoleMessage());
+		assertTrue(thrown.getMessage().contains("/ch/1/nme"), thrown.getMessage());
+		assertEquals(1, console.received().size(), "an error is an answer; it must not be retried");
+	}
+
+	@Test
+	@DisplayName("an OK on /* acknowledges a write and is not mistaken for a fault")
+	void ignoresAcknowledgementsWhileWaiting()
+	{
+		console.replyWithText("/ch/1/name", "Kick In").pushBeforeReply(OscMessage.of("/*", "OK"));
+
+		assertEquals("Kick In", client.get("/ch/1/name").asText());
 	}
 
 	@Test
 	void serialisesConcurrentExchangesWithoutCrossingReplies() throws Exception
 	{
-		console.replyTo("/ch/1/name", "One").replyTo("/ch/2/name", "Two").replyTo("/ch/3/name", "Three");
+		console.replyWithText("/ch/1/name", "One").replyWithText("/ch/2/name", "Two")
+			.replyWithText("/ch/3/name", "Three");
 
 		ExecutorService threads = Executors.newFixedThreadPool(3);
 		try

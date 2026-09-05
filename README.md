@@ -1,58 +1,77 @@
 # wing-mcp
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+An MCP server that exposes a Behringer WING Compact to LLM clients over OSC/UDP, so a console can be
+set up by asking for it. See [`spec.md`](spec.md) for the design and [`CLAUDE.md`](CLAUDE.md) for the
+conventions this repo follows.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+Status: the protocol layer, the transport and the tier-1 tools work against real hardware. The
+semantic tools, templates and scene recall are not built yet.
 
-## Running the application in dev mode
+## Build
 
-You can run your application in dev mode that enables live coding using:
-
-```shell script
-./mvnw quarkus:dev
 ```
-
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
-
-## Packaging and running the application
-
-The application can be packaged using:
-
-```shell script
 ./mvnw package
 ```
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+Runs the formatter check, the unit tests, the architecture rules and the fake-console integration
+tests. No hardware needed.
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
+## Configure
 
-If you want to build an _über-jar_, execute the following command:
+`src/main/resources/application.properties`:
 
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
+```properties
+wing.ip=192.168.178.84   # the console; a DHCP reservation or static IP is strongly preferred
+wing.osc.port=2223       # fixed by the protocol
+wing.timeout=500ms       # per attempt
+wing.attempts=2          # one retry, because UDP drops
 ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
+Only `wing.ip` differs between the home LAN and a venue's isolated console network. Override without
+editing the file:
 
-## Creating a native executable
-
-You can create a native executable using:
-
-```shell script
-./mvnw package -Dnative
+```
+java -Dwing.ip=192.168.1.10 -jar target/quarkus-app/quarkus-run.jar
 ```
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+## Use it from Claude Code
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
+```
+claude mcp add wing -- java -jar /Users/markus/git/wing-mcp/target/quarkus-app/quarkus-run.jar
 ```
 
-You can then execute your native executable with: `./target/wing-mcp-1.0.0-SNAPSHOT-runner`
+Then ask for what you want:
 
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
+> read the name of channel 40
+> name channel 40 "Talkback"
 
-## Related Guides
+## Tools
 
-- MCP Server - STDIO ([guide](https://docs.quarkiverse.io/quarkus-mcp-server/dev/)): The STDIO transport the MCP server.
+| Tool | What it does |
+|------|--------------|
+| `wing_get` | Reads one parameter. Returns the console's display text, the typed value, and the raw 0-1 position for numbers. Always safe. |
+| `wing_set` | Writes one parameter as text (the console converts), then reads it back to confirm. Refuses `$savenow`; needs `confirm=true` for `/main/*`, `/mtx/*` and `/io/altsw`. |
+
+These are the escape hatch, not the ergonomic surface — semantic tools (`set_channel`,
+`recall_scene`, `apply_input_template`) come next.
+
+Neither tool can save a scene or a show: the remote protocol only recalls them. To keep a change,
+press SAVE on the console.
+
+## Poke at it by hand
+
+```
+npx @modelcontextprotocol/inspector java -jar target/quarkus-app/quarkus-run.jar
+```
+
+Or drive it with raw JSON-RPC on stdin:
+
+```
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"cli","version":"1"}}}' \
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"wing_get","arguments":{"address":"/ch/40/name"}}}' \
+  | java -jar target/quarkus-app/quarkus-run.jar
+```
+
+Channel 40 is the safe channel for smoke tests: nothing is patched to it.

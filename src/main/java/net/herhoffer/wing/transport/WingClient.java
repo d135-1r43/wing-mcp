@@ -22,10 +22,12 @@ public interface WingClient extends AutoCloseable
 	 * @throws WingTimeoutException
 	 *             if the console does not answer within the configured timeout
 	 *             and retries
+	 * @throws WingConsoleException
+	 *             if the console rejects the address
 	 * @throws WingException
 	 *             if the reply cannot be understood
 	 */
-	WingValue get(String address);
+	WingReading get(String address);
 
 	/**
 	 * Writes one parameter. Fire-and-forget: UDP gives no delivery guarantee

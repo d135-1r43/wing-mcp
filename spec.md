@@ -35,6 +35,9 @@ MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Co
 | C6 | Node dumps: `,s *` = snapshot-equivalent data, `?` = parameter descriptions (type/range/enum), `#` = both | `?` crawl at startup → schema cache |
 | C7 | Console applies each OSC message immediately | Order-sensitive batches (e.g. `conn/grp` before `conn/in`) sent back-to-back |
 | C8 | Discovery: broadcast `WING?` to UDP :2222 → `WING,<ip>,<name>,<model>,<serial>,<fw>` | `discover_console` tool; static/reserved IP preferred |
+| C9 | Reads never return a bare value: `,s` for strings/enums, `,sff` for floats, `,sfi` for ints — always (display text, raw 0..1, value). Verified on hardware: `/ch/1/fdr` → `-oo, 0.0, -144.0` | `WingReading` carries all three; the display text is what an LLM should be shown |
+| C10 | The console reports faults on `/*`, not on the address that failed: `NODE NOT FOUND`, `VALUE ERROR`, `BUFFER OVERFLOW`, `NODE IS NOT PAR`, `INCOMPLETE DATA`, `STACK EMPTY` | Address-matched correlation must recognise `/*`, or a typo looks like a dead network. `OK` on `/*` is an acknowledgement, not a fault |
+| C11 | Any value can be written as a string; the console converts (`/ch/2/fdr ,s -2`). Writes are never echoed | `wing_set` sends text and confirms by reading back |
 
 ## 4. Architecture
 
@@ -154,3 +157,5 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 ## 11. Open questions
 - Does any Custom Control function trigger a console-side snapshot save (→ would enable remote SAVE via CC over OSC)? Verify against manual; if yes, add `trigger_console_save` tool.
 - Template format: raw node-dump JSON vs. curated per-channel schema — decide after first `save_template` implementation.
+- A *read* of a non-existent address gets no reply at all (verified: `/ch/40/nonsense` times out) rather than `NODE NOT FOUND`. So the `/*` error path is reachable for writes and node commands but not for bad reads — worth confirming what does trigger it before relying on it for validation.
+- `/ch/40/col` answers display text `1` but int value `0`. The display form and the enum ordinal disagree for colours; find out which one `col` accepts on write before building colour into `set_channel`.
