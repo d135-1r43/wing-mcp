@@ -74,6 +74,13 @@ public class WingTools
 		Refuses to write $savenow (that commits to flash). Writes to main outputs, matrices and the \
 		alternative-source switch require confirm=true, because they can silence or blast a room.
 
+		Naming a channel: the surface strip normally shows the *source*, not the channel. When \
+		/ch/N/clink is 1 (the default, and the usual workflow), the strip renders the linked source's \
+		name, colour and icon, so a channel list is built by writing /io/in/<grp>/<n>/name, col and \
+		icon — find <grp> and <n> from /ch/N/in/conn/grp and /ch/N/in/conn/in. Writing /ch/N/name is a \
+		per-channel override that stays invisible while the channel is linked. To check what the strip \
+		actually shows, read the read-only /ch/N/$name, /ch/N/$col and /ch/N/$icon.
+
 		This cannot create or save scenes: the remote protocol only recalls them. To keep a change \
 		permanently, ask the operator to press SAVE on the console.""")
 	public String wingSet(@ToolArg(description = "Console address, e.g. /ch/1/name or /ch/12/fdr") String address,
@@ -92,12 +99,20 @@ public class WingTools
 		write(target, value);
 		WingReading after = read(target);
 
-		if (after.text().equals(before.text()))
+		if (!after.text().equals(before.text()))
 		{
-			return "%s is still \"%s\" — the console did not take \"%s\". Check the value is in range and of the right kind for this parameter."
-				.formatted(target, after.text(), value);
+			return "%s: \"%s\" -> \"%s\"".formatted(target, before.text(), after.text());
 		}
-		return "%s: \"%s\" -> \"%s\"".formatted(target, before.text(), after.text());
+		// Nothing moved. That is success if the parameter already held the
+		// requested value, and a
+		// rejected write otherwise — reporting the first as a failure sends a
+		// model chasing a non-bug.
+		if (alreadyHolds(after, value))
+		{
+			return "%s is already \"%s\"; nothing to change.".formatted(target, after.text());
+		}
+		return "%s is still \"%s\" — the console did not take \"%s\". Check the value is in range and of the right kind for this parameter."
+			.formatted(target, after.text(), value);
 	}
 
 	private void guard(String address, Boolean confirm)
@@ -145,6 +160,52 @@ public class WingTools
 		{
 			throw new ToolCallException(
 				"The console rejected the write to " + address + ": " + e.consoleMessage(), e);
+		}
+	}
+
+	/**
+	 * Whether the parameter already holds what was asked for.
+	 * <p>
+	 * Three comparisons, because the console answers in its own words: a write
+	 * of "-10" reads back as "-10.0", and a fader at -144 dB reads back as
+	 * "-oo". Text first, then the numbers behind the text, then the typed value
+	 * the console reported alongside it.
+	 */
+	private static boolean alreadyHolds(WingReading reading, String requested)
+	{
+		String shown = reading.text().trim();
+		String wanted = requested.trim();
+		if (shown.equalsIgnoreCase(wanted))
+		{
+			return true;
+		}
+		Double asked = asNumber(wanted);
+		if (asked == null)
+		{
+			return false;
+		}
+		Double displayed = asNumber(shown);
+		if (displayed != null && Double.compare(displayed, asked) == 0)
+		{
+			return true;
+		}
+		return switch (reading.value())
+		{
+			case WingValue.IntValue v -> Double.compare(v.value(), asked) == 0;
+			case WingValue.FloatValue v -> Double.compare(v.value(), asked) == 0;
+			case WingValue.TextValue v -> false;
+		};
+	}
+
+	private static Double asNumber(String text)
+	{
+		try
+		{
+			return Double.valueOf(text);
+		}
+		catch (NumberFormatException notANumber)
+		{
+			return null;
 		}
 	}
 

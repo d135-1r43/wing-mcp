@@ -83,6 +83,49 @@ class WingToolsTest
 	}
 
 	@Test
+	@DisplayName("writing the value a parameter already holds is success, not a failed write")
+	void noOpWriteIsReportedAsSuchNotAsAFailure()
+	{
+		console.state.put("/ch/1/clink", reading("/ch/1/clink", "1"));
+		console.ignoreWrites = true;
+
+		String result = tools.wingSet("/ch/1/clink", "1", null);
+
+		assertTrue(result.contains("already"), result);
+		assertTrue(!result.contains("did not take"), result);
+	}
+
+	@Test
+	@DisplayName("the console's own formatting does not turn a no-op into a false failure")
+	void noOpIsRecognisedAcrossNumericFormatting()
+	{
+		console.state.put("/ch/1/fdr", reading("/ch/1/fdr", "-10.0"));
+		console.ignoreWrites = true;
+
+		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null).contains("already"));
+	}
+
+	@Test
+	@DisplayName("a display form that is not a number, like -oo for -144 dB, is still recognised")
+	void noOpIsRecognisedThroughTheConsolesDisplayForm()
+	{
+		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-oo", WingValue.of(-144.0f), 0.0f));
+		console.ignoreWrites = true;
+
+		assertTrue(tools.wingSet("/ch/1/fdr", "-144", null).contains("already"));
+	}
+
+	@Test
+	@DisplayName("a genuinely rejected write is still reported as rejected")
+	void aRejectedWriteIsNotExcusedAsANoOp()
+	{
+		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-oo", WingValue.of(-144.0f), 0.0f));
+		console.ignoreWrites = true;
+
+		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null).contains("did not take"));
+	}
+
+	@Test
 	void refusesToCommitConsoleStateToFlash()
 	{
 		ToolCallException thrown = assertThrows(ToolCallException.class,

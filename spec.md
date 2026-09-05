@@ -38,6 +38,9 @@ MCP server exposing the Behringer WING Compact to LLM clients (Claude Desktop/Co
 | C9 | Reads never return a bare value: `,s` for strings/enums, `,sff` for floats, `,sfi` for ints — always (display text, raw 0..1, value). Verified on hardware: `/ch/1/fdr` → `-oo, 0.0, -144.0` | `WingReading` carries all three; the display text is what an LLM should be shown |
 | C10 | The console reports faults on `/*`, not on the address that failed: `NODE NOT FOUND`, `VALUE ERROR`, `BUFFER OVERFLOW`, `NODE IS NOT PAR`, `INCOMPLETE DATA`, `STACK EMPTY` | Address-matched correlation must recognise `/*`, or a typo looks like a dead network. `OK` on `/*` is an acknowledgement, not a fault |
 | C11 | Any value can be written as a string; the console converts (`/ch/2/fdr ,s -2`). Writes are never echoed | `wing_set` sends text and confirms by reading back |
+| C12 | The surface strip shows the **source**, not the channel, while `/ch/N/clink` is 1 (the default). `/ch/N/{$name,$col,$icon}` are read-only and reflect what the strip actually renders; `/ch/N/{name,col,icon}` are per-channel overrides that stay invisible while linked | Confirm channel appearance on `$name`, never on `name` |
+| C13 | Building a channel list therefore means writing `/io/in/<grp>/<n>/{name,col,icon}`, with `<grp>`/`<n>` read from `/ch/N/in/conn/{grp,in}` | `set_channel` edits the source by default; `/ch/N/name` only on an explicit override request |
+| C14 | Out-of-range values are **clamped, not rejected**: `/io/in/LCL/1/col = 99` silently became 18 (range 1..18) | Never treat a successful write as proof the value was accepted; the read-back is the truth. Pre-validate against the schema cache once it exists |
 
 ## 4. Architecture
 
@@ -94,7 +97,7 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 
 | Tool | Purpose |
 |------|---------|
-| `set_channel` | Name, color, icon, source (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
+| `set_channel` | Name, color, icon → written to the **source** (`/io/in/<grp>/<n>/…`, resolved via `/ch/N/in/conn`) so the linked strip shows them (C12/C13); plus source patch (`grp` + `in`, ordered), trim, fader, mute, pan, main assign |
 | `set_preamp` | SD16/local gain, phantom, mode via `/io/in/<grp>/<n>/...` |
 | `set_bus_send` | `/ch/N/send/M/{on,lvl,mode,pre}` |
 | `set_output` | `/io/out/<grp>/<n>/{grp,in}` output patching |
@@ -158,4 +161,5 @@ Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-
 - Does any Custom Control function trigger a console-side snapshot save (→ would enable remote SAVE via CC over OSC)? Verify against manual; if yes, add `trigger_console_save` tool.
 - Template format: raw node-dump JSON vs. curated per-channel schema — decide after first `save_template` implementation.
 - A *read* of a non-existent address gets no reply at all (verified: `/ch/40/nonsense` times out) rather than `NODE NOT FOUND`. So the `/*` error path is reachable for writes and node commands but not for bad reads — worth confirming what does trigger it before relying on it for validation.
+- `/ch/1/clink` returned to 1 on its own after the channel's own `name`/`col`/`icon` were reset to defaults. Pin down what re-links a channel before `set_channel` relies on the link staying put.
 - `/ch/40/col` answers display text `1` but int value `0`. The display form and the enum ordinal disagree for colours; find out which one `col` accepts on write before building colour into `set_channel`.
