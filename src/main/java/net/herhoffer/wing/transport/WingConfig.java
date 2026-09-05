@@ -27,7 +27,7 @@ public interface WingConfig
 	int oscPort();
 
 	/** How long to wait for a reply, per attempt. */
-	@WithDefault("500ms")
+	@WithDefault("PT0.5S")
 	Duration timeout();
 
 	/**

@@ -27,7 +27,7 @@ tests. No hardware needed.
 ```properties
 wing.ip=192.168.178.84   # the console; a DHCP reservation or static IP is strongly preferred
 wing.osc.port=2223       # fixed by the protocol
-wing.timeout=500ms       # per attempt
+wing.timeout=PT0.5S      # per attempt, ISO-8601
 wing.attempts=2          # one retry, because UDP drops
 ```
 

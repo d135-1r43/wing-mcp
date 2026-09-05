@@ -143,7 +143,7 @@ Confirmation required (MCP elicitation or two-step confirm arg): writes to `/mai
 # application.properties
 wing.ip=192.168.1.10        # or "auto" → discovery broadcast
 wing.osc.port=2223
-wing.timeout=500ms
+wing.timeout=PT0.5S
 ```
 
 Dev: console on home LAN with DHCP reservation. Venue: isolated console LAN (TP-Link TL-WR902AC), Mac Ethernet static w/o gateway, WiFi for internet. Config difference = `wing.ip` only.
