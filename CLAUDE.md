@@ -4,6 +4,33 @@ MCP server exposing the Behringer WING Compact console over OSC/UDP. See `spec.m
 
 ## Conventions
 
+### Layering — keep the concerns apart
+
+Dependencies point one way only. Never mix these layers:
+
+```
+de.markus.wing.mcp        tools, resources, prompts — MCP surface only
+        ↓
+de.markus.wing.transport  WingClient, sockets, retries, subscription keepalive
+        ↓
+de.markus.wing.osc        wire format: OscMessage, OscCodec, OscType — plain Java
+```
+
+Rules:
+
+- **`osc` is pure.** No Quarkus, no CDI, no Jackson, no `java.net`. Encoding bytes and moving bytes
+  are separate concerns. Everything in it is testable with `new`, no container start-up.
+- **The MCP layer never speaks OSC.** Tools express intent against the `WingClient` interface; only
+  the transport encodes and decodes. Swapping `OscWingClient` for `NativeWingClient` (v2, TCP :2222)
+  must not touch a single tool class.
+- **No console semantics in `osc`.** The codec does not know what `/ch/1/fdr` means.
+
+`ArchitectureTest` enforces all of this with ArchUnit, so a violation fails the build rather than a
+review. When you add a layer, add its rule.
+
+Prefer plain JUnit over `@QuarkusTest` wherever the code under test is framework-free — it is faster,
+and needing a container is a sign the layering slipped.
+
 ### Commit messages — always gitmoji
 
 Every commit message starts with a [gitmoji](https://gitmoji.dev) emoji, followed by a short imperative subject:
