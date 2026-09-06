@@ -9,6 +9,9 @@ import net.herhoffer.wing.transport.WingReading;
 import net.herhoffer.wing.transport.WingTimeoutException;
 import net.herhoffer.wing.transport.WingValue;
 
+import io.quarkiverse.mcp.server.Elicitation;
+import io.quarkiverse.mcp.server.ElicitationRequest;
+import io.quarkiverse.mcp.server.ElicitationResponse;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -96,15 +99,15 @@ public class WingTools
 		permanently, ask the operator to press SAVE on the console.""")
 	public String wingSet(@ToolArg(description = "Console address, e.g. /ch/1/name or /ch/12/fdr") String address,
 		@ToolArg(description = "New value as text, e.g. \"Kick In\", \"-10.5\", \"1\", \"OFF\"") String value,
-		@ToolArg(description = "Required for /main/*, /mtx/* and /io/altsw writes", required = false) //
-		Boolean confirm)
+		@ToolArg(description = "Only needed for /main/*, /mtx/* and /io/altsw when the client cannot ask the operator directly", required = false) //
+		Boolean confirm, Elicitation elicitation)
 	{
 		String target = requireAddress(address);
 		if (value == null)
 		{
 			throw new ToolCallException("A value is required; to read a parameter use wing_get.");
 		}
-		guard(target, confirm);
+		guard(target, confirm, elicitation);
 
 		WingReading before = read(target);
 		write(target, value);
@@ -126,7 +129,7 @@ public class WingTools
 			.formatted(target, after.text(), value);
 	}
 
-	private void guard(String address, Boolean confirm)
+	private void guard(String address, Boolean confirm, Elicitation elicitation)
 	{
 		if (address.endsWith(FLASH_WRITE_SUFFIX))
 		{
@@ -134,13 +137,40 @@ public class WingTools
 				"Refusing to write " + address + ": that commits console state to flash. "
 					+ "Ask the operator to press SAVE on the console instead.");
 		}
-		boolean guarded = GUARDED_PREFIXES.stream().anyMatch(address::startsWith);
-		if (guarded && !Boolean.TRUE.equals(confirm))
+		if (GUARDED_PREFIXES.stream().noneMatch(address::startsWith))
 		{
-			throw new ToolCallException("Refusing to write " + address
-				+ " without confirmation: main outputs and matrices can silence or blast a room. "
-				+ "Confirm with the operator, then call again with confirm=true.");
+			return;
 		}
+		if (Boolean.TRUE.equals(confirm))
+		{
+			return;
+		}
+
+		// Ask the person at the desk, rather than trusting a flag the caller
+		// sets for itself. A model
+		// can always pass confirm=true; it cannot answer this on the operator's
+		// behalf.
+		if (elicitation != null && elicitation.isFormModeSupported())
+		{
+			ElicitationResponse answer = elicitation.requestBuilder()
+				.setMessage("Write " + address + "? This is a main output or matrix — it can silence or "
+					+ "blast the room.")
+				.addSchemaProperty("goAhead", new ElicitationRequest.BooleanSchema("Go ahead",
+					"Confirm the write to " + address, Boolean.FALSE, true))
+				.build()
+				.sendAndAwait();
+			if (answer.actionAccepted() && Boolean.TRUE.equals(answer.content().getBoolean("goAhead")))
+			{
+				return;
+			}
+			throw new ToolCallException("The operator did not confirm the write to " + address
+				+ ", so nothing was sent.");
+		}
+
+		// No way to ask: fall back to the caller stating it has confirmation.
+		throw new ToolCallException("Refusing to write " + address
+			+ " without confirmation: main outputs and matrices can silence or blast a room. "
+			+ "Confirm with the operator, then call again with confirm=true.");
 	}
 
 	private WingReading read(String address)

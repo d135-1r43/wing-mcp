@@ -10,6 +10,10 @@ import java.util.Locale;
 
 import net.herhoffer.wing.transport.WingValue;
 
+import net.herhoffer.wing.mcp.console.Steps;
+
+import io.quarkiverse.mcp.server.Progress;
+import io.quarkiverse.mcp.server.ProgressTracker;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -69,7 +73,7 @@ public class PreampTools
 		@ToolArg(description = "Channels to set, each with gain in dB and/or phantom true/false") //
 		List<PreampSetting> preamps,
 		@ToolArg(description = "Report what would be written without sending anything", required = false) //
-		Boolean dryRun)
+		Boolean dryRun, Progress progress)
 	{
 		if (preamps == null || preamps.isEmpty())
 		{
@@ -87,8 +91,10 @@ public class PreampTools
 		}
 
 		List<String> report = new ArrayList<>(preamps.size());
+		ProgressTracker done = Steps.over(progress, preamps.size(), "channel");
 		for (PreampSetting preamp : preamps)
 		{
+			Steps.advance(done);
 			report.add(Boolean.TRUE.equals(dryRun) ? plan(preamp) : apply(preamp));
 		}
 		return String.join("\n", report);

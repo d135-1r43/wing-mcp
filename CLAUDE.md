@@ -172,6 +172,12 @@ missing. When the read-back disagrees with what was asked for, distinguish the t
 - **already the requested value** — success, not a failure. Compare against what was *asked for*, not
   against the value before the write.
 
+### Ask the operator, do not trust a flag
+
+A guard a caller can satisfy by setting `confirm=true` guards nothing against the caller. Writes that
+can silence or blast a room use MCP elicitation, which reaches the person at the desk; the flag stays
+only as the fallback for clients that cannot ask.
+
 ### Nothing that makes sound, unless asked
 
 Labels, colours and icons are free to write. Gain changes level; 48V can destroy a ribbon mic; main

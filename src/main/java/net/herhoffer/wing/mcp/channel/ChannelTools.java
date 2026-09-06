@@ -12,6 +12,10 @@ import java.util.stream.Collectors;
 import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.transport.WingValue;
 
+import net.herhoffer.wing.mcp.console.Steps;
+
+import io.quarkiverse.mcp.server.Progress;
+import io.quarkiverse.mcp.server.ProgressTracker;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -77,7 +81,7 @@ public class ChannelTools
 		@ToolArg(description = "The channel list: channel number, name, and optional color (1-18) and icon (0-999)") //
 		List<ChannelLabel> labels,
 		@ToolArg(description = "Report what would be written without sending anything", required = false) //
-		Boolean dryRun)
+		Boolean dryRun, Progress progress)
 	{
 		if (labels == null || labels.isEmpty())
 		{
@@ -86,9 +90,11 @@ public class ChannelTools
 		}
 		labels.forEach(ChannelTools::validate);
 
+		ProgressTracker labelled = Steps.over(progress, labels.size(), "channel");
 		List<String> report = new ArrayList<>(labels.size());
 		for (ChannelLabel label : labels)
 		{
+			Steps.advance(labelled);
 			report.add(Boolean.TRUE.equals(dryRun) ? plan(label) : apply(label));
 		}
 		return String.join("\n", report);
@@ -111,7 +117,7 @@ public class ChannelTools
 		@ToolArg(description = "First channel to read, 1-40; defaults to 1", required = false) Integer from,
 		@ToolArg(description = "Last channel to read, 1-40; defaults to 40", required = false) Integer to,
 		@ToolArg(description = "List unnamed channels too, not just the input list", required = false) //
-		Boolean includeEmpty)
+		Boolean includeEmpty, Progress progress)
 	{
 		int first = from == null ? FIRST_CHANNEL : from;
 		int last = to == null ? LAST_CHANNEL : to;
@@ -121,7 +127,7 @@ public class ChannelTools
 				+ "range must not run backwards; got " + first + "-" + last + ".");
 		}
 
-		List<ChannelState> channels = read(first, last, Boolean.TRUE.equals(includeEmpty));
+		List<ChannelState> channels = read(first, last, Boolean.TRUE.equals(includeEmpty), progress);
 		int inspected = last - first + 1;
 		int skipped = inspected - channels.size();
 
@@ -143,11 +149,17 @@ public class ChannelTools
 	 * of, since every channel ships patched to an input — costs one round trip
 	 * instead of six.
 	 */
-	List<ChannelState> read(int first, int last, boolean includeUnnamed)
+	List<ChannelState> read(int first, int last, boolean includeUnnamed, Progress progress)
 	{
+		// Reading the whole desk is a few seconds of round trips. Say where it
+		// has got to rather than
+		// going quiet, when the client asked to be told.
+		ProgressTracker walked = Steps.over(progress, last - first + 1, "channel");
+
 		List<ChannelState> channels = new ArrayList<>();
 		for (int channel = first; channel <= last; channel++)
 		{
+			Steps.advance(walked);
 			String name = desk.read("/ch/" + channel + "/$name").text();
 			if (name.isBlank() && !includeUnnamed)
 			{

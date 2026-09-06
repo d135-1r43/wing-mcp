@@ -123,7 +123,9 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 | `recall_scene` | Set `$actionidx`, then `$action GO`; also `next`/`prev`/`go_tag` variants |
 | `discover_console` | `WING?` broadcast; returns ip/name/model/serial/fw |
 
-Confirmation required (MCP elicitation or two-step confirm arg): writes to `/main/*/fdr`, `/main/*/mute`, matrix faders/mutes, `/io/altsw`.
+Confirmation required for writes to `/main/*`, `/mtx/*` and `/io/altsw`: **MCP elicitation** asks the operator directly, with the `confirm` argument as the fallback for clients that cannot ask. A model can set a flag for itself; it cannot answer an elicitation on the operator's behalf.
+
+Progress notifications on the tools that loop over channels, sent only when the client supplies a progress token.
 
 ### 5.3 Resources
 | URI | Content |

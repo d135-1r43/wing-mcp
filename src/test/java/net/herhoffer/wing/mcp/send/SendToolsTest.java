@@ -66,7 +66,7 @@ class SendToolsTest
 		send(2, 3, false, "-oo", "POST");
 
 		String report = tools.setSends(List.of(new SendSetting(1, 3, -8.0, true, "PRE", null),
-			new SendSetting(2, 3, -12.0, true, "PRE", null)), false);
+			new SendSetting(2, 3, -12.0, true, "PRE", null)), false, null);
 
 		assertEquals(List.of("/ch/1/send/3/on=1", "/ch/1/send/3/mode=PRE", "/ch/1/send/3/lvl=-8.0",
 			"/ch/2/send/3/on=1", "/ch/2/send/3/mode=PRE", "/ch/2/send/3/lvl=-12.0"), console.writes);
@@ -79,7 +79,7 @@ class SendToolsTest
 	{
 		send(1, 3, true, "-8.0", "PRE");
 
-		tools.setSends(List.of(new SendSetting(1, 3, -6.0, null, null, null)), false);
+		tools.setSends(List.of(new SendSetting(1, 3, -6.0, null, null, null)), false, null);
 
 		assertEquals(List.of("/ch/1/send/3/lvl=-6.0"), console.writes);
 	}
@@ -131,7 +131,7 @@ class SendToolsTest
 	{
 		send(1, 3, false, "-oo", "POST");
 
-		String report = tools.setSends(List.of(new SendSetting(1, 3, -8.0, true, "PRE", null)), true);
+		String report = tools.setSends(List.of(new SendSetting(1, 3, -8.0, true, "PRE", null)), true, null);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("would set"), report);
@@ -143,7 +143,7 @@ class SendToolsTest
 		send(1, 3, false, "-oo", "POST");
 		console.dropWrites = 1;
 
-		String report = tools.setSends(List.of(new SendSetting(1, 3, null, true, null, null)), false);
+		String report = tools.setSends(List.of(new SendSetting(1, 3, null, true, null, null)), false, null);
 
 		assertTrue(report.contains("a datagram was lost and resent"), report);
 	}
@@ -153,16 +153,16 @@ class SendToolsTest
 	{
 		send(1, 3, false, "-oo", "POST");
 		assertThrows(ToolCallException.class,
-			() -> tools.setSends(List.of(new SendSetting(1, 3, 20.0, null, null, null)), false));
+			() -> tools.setSends(List.of(new SendSetting(1, 3, 20.0, null, null, null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setSends(List.of(new SendSetting(1, 17, -8.0, null, null, null)), false));
+			() -> tools.setSends(List.of(new SendSetting(1, 17, -8.0, null, null, null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setSends(List.of(new SendSetting(41, 3, -8.0, null, null, null)), false));
+			() -> tools.setSends(List.of(new SendSetting(41, 3, -8.0, null, null, null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setSends(List.of(new SendSetting(1, 3, -8.0, null, "SIDEWAYS", null)), false));
+			() -> tools.setSends(List.of(new SendSetting(1, 3, -8.0, null, "SIDEWAYS", null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setSends(List.of(new SendSetting(1, 3, null, null, null, null)), false));
-		assertThrows(ToolCallException.class, () -> tools.setSends(List.of(), false));
+			() -> tools.setSends(List.of(new SendSetting(1, 3, null, null, null, null)), false, null));
+		assertThrows(ToolCallException.class, () -> tools.setSends(List.of(), false, null));
 		assertThrows(ToolCallException.class, () -> tools.readSends(0, false));
 		assertEquals(List.of(), console.writes);
 	}

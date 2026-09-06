@@ -65,7 +65,7 @@ class ChannelToolsTest
 		patch(1, "LCL", 1);
 		linkStripToSource(1, "LCL", 1);
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false, null);
 
 		assertEquals(List.of("/io/in/LCL/1/name=Kick"), console.writes);
 		assertTrue(report.contains("\"Kick\""), report);
@@ -81,7 +81,7 @@ class ChannelToolsTest
 		}
 
 		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "green", null),
-			new ChannelLabel(2, "Snare", "green", null), new ChannelLabel(3, "HiHat", "green", null)), false);
+			new ChannelLabel(2, "Snare", "green", null), new ChannelLabel(3, "HiHat", "green", null)), false, null);
 
 		assertEquals(List.of("/io/in/LCL/1/name=Kick", "/io/in/LCL/1/col=5", "/io/in/LCL/2/name=Snare",
 			"/io/in/LCL/2/col=5", "/io/in/LCL/3/name=HiHat", "/io/in/LCL/3/col=5"), console.writes);
@@ -95,7 +95,7 @@ class ChannelToolsTest
 		patch(12, "A", 7);
 		linkStripToSource(12, "A", 7);
 
-		tools.labelChannels(List.of(new ChannelLabel(12, "Bass", null, null)), false);
+		tools.labelChannels(List.of(new ChannelLabel(12, "Bass", null, null)), false, null);
 
 		assertEquals(List.of("/io/in/A/7/name=Bass"), console.writes);
 	}
@@ -108,7 +108,7 @@ class ChannelToolsTest
 		console.state.put("/ch/9/name", ScriptedWingClient.reading("/ch/9/name", ""));
 		console.putInt("/ch/9/col", 1);
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(9, "Spare", null, null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(9, "Spare", null, null)), false, null);
 
 		assertEquals(List.of("/ch/9/name=Spare"), console.writes);
 		assertTrue(report.contains("nothing patched"), report);
@@ -122,7 +122,7 @@ class ChannelToolsTest
 		linkStripToSource(1, "LCL", 1);
 		console.ignoreWrites = true;
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false, null);
 
 		assertTrue(report.contains("not taking the write"), report);
 		assertEquals(3, console.writes.size(), "it should have retried before giving up");
@@ -136,7 +136,7 @@ class ChannelToolsTest
 		linkStripToSource(1, "LCL", 1);
 
 		String report = tools.labelChannels(
-			List.of(new ChannelLabel(1, "A very long channel name", null, null)), false);
+			List.of(new ChannelLabel(1, "A very long channel name", null, null)), false, null);
 
 		assertTrue(!report.contains("not taking"), report);
 	}
@@ -149,7 +149,7 @@ class ChannelToolsTest
 		linkStripToSource(1, "LCL", 1);
 		console.dropWrites = 1;
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, null)), false, null);
 
 		assertTrue(report.contains("\"Kick\""), report);
 		assertTrue(report.contains("took 2 attempts"), report);
@@ -160,7 +160,7 @@ class ChannelToolsTest
 	{
 		patch(1, "LCL", 1);
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "green", null)), true);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "green", null)), true, null);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("would set /io/in/LCL/1/name = \"Kick\""), report);
@@ -172,7 +172,7 @@ class ChannelToolsTest
 	void refusesValuesTheConsoleWouldSilentlyClamp()
 	{
 		ToolCallException thrown = assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "puce", null)), false));
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "puce", null)), false, null));
 
 		assertTrue(thrown.getMessage().contains("9 red"), thrown.getMessage());
 		assertEquals(List.of(), console.writes);
@@ -188,7 +188,7 @@ class ChannelToolsTest
 		linkStripToSource(2, "LCL", 2);
 
 		tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "red", null),
-			new ChannelLabel(2, "Snare", "9", null)), false);
+			new ChannelLabel(2, "Snare", "9", null)), false, null);
 
 		assertTrue(console.writes.contains("/io/in/LCL/1/col=9"), console.writes.toString());
 		assertTrue(console.writes.contains("/io/in/LCL/2/col=9"), console.writes.toString());
@@ -201,7 +201,7 @@ class ChannelToolsTest
 		patch(1, "LCL", 1);
 		linkStripToSource(1, "LCL", 1);
 
-		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "light blue", null)), false);
+		String report = tools.labelChannels(List.of(new ChannelLabel(1, "Kick", "light blue", null)), false, null);
 
 		assertTrue(report.contains("sky (14)"), report);
 	}
@@ -210,13 +210,13 @@ class ChannelToolsTest
 	void refusesChannelsAndIconsOutOfRange()
 	{
 		assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(41, "Kick", null, null)), false));
+			() -> tools.labelChannels(List.of(new ChannelLabel(41, "Kick", null, null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(0, "Kick", null, null)), false));
+			() -> tools.labelChannels(List.of(new ChannelLabel(0, "Kick", null, null)), false, null));
 		patch(1, "LCL", 1);
 		linkStripToSource(1, "LCL", 1);
 		assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, 1000)), false),
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, 1000)), false, null),
 			"the console describes icons as 0-999");
 	}
 
@@ -229,7 +229,7 @@ class ChannelToolsTest
 
 		assertThrows(ToolCallException.class, () -> tools.labelChannels(
 			List.of(new ChannelLabel(1, "Kick", null, null), new ChannelLabel(99, "Snare", null, null)),
-			false));
+			false, null));
 
 		assertEquals(List.of(), console.writes, "a bad line must not leave the desk half-labelled");
 	}
@@ -260,7 +260,7 @@ class ChannelToolsTest
 		channelInUse(1, "LCL", 1, "Kick", 9, "-10.5", 0);
 		channelInUse(2, "LCL", 2, "Snare", 9, "-oo", 1);
 
-		String report = tools.readChannels(1, 2, false);
+		String report = tools.readChannels(1, 2, false, null);
 
 		assertTrue(report.contains("2 of 2 channels named"), report);
 		assertTrue(report.contains("LCL 1"), report);
@@ -277,7 +277,7 @@ class ChannelToolsTest
 		channelInUse(1, "LCL", 1, "Kick", 9, "-10.5", 0);
 		channelInUse(2, "LCL", 2, "", 1, "-oo", 0);
 
-		String report = tools.readChannels(1, 2, false);
+		String report = tools.readChannels(1, 2, false, null);
 
 		assertTrue(report.contains("1 of 2 channels named"), report);
 		assertTrue(!report.contains("ch  2"), report);
@@ -289,7 +289,7 @@ class ChannelToolsTest
 	{
 		channelInUse(1, "OFF", 0, "", 1, "-oo", 0);
 
-		String report = tools.readChannels(1, 1, true);
+		String report = tools.readChannels(1, 1, true, null);
 
 		assertTrue(report.contains("ch  1"), report);
 	}
@@ -300,7 +300,7 @@ class ChannelToolsTest
 	{
 		channelInUse(7, "OFF", 0, "Spare", 1, "-oo", 0);
 
-		String report = tools.readChannels(7, 7, false);
+		String report = tools.readChannels(7, 7, false, null);
 
 		assertTrue(report.contains("\"Spare\""), report);
 		assertTrue(report.contains("1 of 1"), report);
@@ -311,7 +311,7 @@ class ChannelToolsTest
 	{
 		channelInUse(1, "OFF", 0, "", 1, "-oo", 0);
 
-		assertTrue(tools.readChannels(1, 1, false).contains("No channels are named"));
+		assertTrue(tools.readChannels(1, 1, false, null).contains("No channels are named"));
 	}
 
 	@Test
@@ -319,7 +319,7 @@ class ChannelToolsTest
 	{
 		channelInUse(12, "A", 7, "Lead Vox", 12, "-3.0", 0);
 
-		String report = tools.readChannels(12, 12, false);
+		String report = tools.readChannels(12, 12, false, null);
 
 		assertTrue(report.contains("A 7"), report);
 		assertTrue(report.contains("magenta (12)"), report);
@@ -334,7 +334,7 @@ class ChannelToolsTest
 		}
 		channelInUse(40, "LCL", 16, "Talkback", 1, "-oo", 0);
 
-		String report = tools.readChannels(null, null, false);
+		String report = tools.readChannels(null, null, false, null);
 
 		assertTrue(report.contains("1 of 40 channels named"), report);
 		assertTrue(report.contains("\"Talkback\""), report);
@@ -343,15 +343,15 @@ class ChannelToolsTest
 	@Test
 	void refusesRangesOutsideTheDesk()
 	{
-		assertThrows(ToolCallException.class, () -> tools.readChannels(0, 5, false));
-		assertThrows(ToolCallException.class, () -> tools.readChannels(1, 41, false));
-		assertThrows(ToolCallException.class, () -> tools.readChannels(10, 5, false));
+		assertThrows(ToolCallException.class, () -> tools.readChannels(0, 5, false, null));
+		assertThrows(ToolCallException.class, () -> tools.readChannels(1, 41, false, null));
+		assertThrows(ToolCallException.class, () -> tools.readChannels(10, 5, false, null));
 	}
 
 	@Test
 	void refusesAnEmptyList()
 	{
-		assertThrows(ToolCallException.class, () -> tools.labelChannels(List.of(), false));
-		assertThrows(ToolCallException.class, () -> tools.labelChannels(null, false));
+		assertThrows(ToolCallException.class, () -> tools.labelChannels(List.of(), false, null));
+		assertThrows(ToolCallException.class, () -> tools.labelChannels(null, false, null));
 	}
 }

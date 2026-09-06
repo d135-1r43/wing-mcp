@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import io.quarkiverse.mcp.server.test.McpAssured;
+import io.vertx.core.json.JsonObject;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStdioTestClient;
 
 /**
@@ -139,6 +140,29 @@ class McpStdioIT
 					assertTrue(response.firstContent().asText().text().contains("red (9)"));
 				})
 			.thenAssertResults();
+	}
+
+	@Test
+	@DisplayName("a long read says how far it has got, when the client asks to be told")
+	void reportsProgressWhileReadingTheDesk()
+	{
+		for (int channel = 1; channel <= 6; channel++)
+		{
+			console.replyWithText("/ch/" + channel + "/$name", "");
+		}
+
+		// The progress token is how a client says it wants to hear about it;
+		// without one, nothing is sent.
+		client.sendAndForget(client.newRequest("tools/call")
+			.put("params", new JsonObject().put("name", "read_channels")
+				.put("arguments", new JsonObject().put("from", 1).put("to", 6))
+				.put("_meta", new JsonObject().put("progressToken", 1))));
+
+		List<JsonObject> notifications = client.waitForNotifications(3).notifications();
+
+		assertTrue(notifications.stream()
+			.anyMatch(notification -> "notifications/progress".equals(notification.getString("method"))),
+			notifications.toString());
 	}
 
 	@Test

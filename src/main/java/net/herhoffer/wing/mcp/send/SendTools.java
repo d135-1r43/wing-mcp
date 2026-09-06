@@ -11,6 +11,10 @@ import java.util.stream.Collectors;
 
 import net.herhoffer.wing.transport.WingValue;
 
+import net.herhoffer.wing.mcp.console.Steps;
+
+import io.quarkiverse.mcp.server.Progress;
+import io.quarkiverse.mcp.server.ProgressTracker;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -60,7 +64,7 @@ public class SendTools
 		@ToolArg(description = "Sends to set: channel, bus, and any of level_db, on, mode, pan") //
 		List<SendSetting> sends,
 		@ToolArg(description = "Report what would be written without sending anything", required = false) //
-		Boolean dryRun)
+		Boolean dryRun, Progress progress)
 	{
 		if (sends == null || sends.isEmpty())
 		{
@@ -76,8 +80,10 @@ public class SendTools
 		}
 
 		List<String> report = new ArrayList<>(sends.size());
+		ProgressTracker done = Steps.over(progress, sends.size(), "channel");
 		for (SendSetting send : sends)
 		{
+			Steps.advance(done);
 			List<Change> changes = changesFor(send);
 			if (Boolean.TRUE.equals(dryRun))
 			{

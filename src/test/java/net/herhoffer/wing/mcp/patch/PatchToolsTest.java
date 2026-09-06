@@ -47,7 +47,7 @@ class PatchToolsTest
 	{
 		patched(1, "LCL", 1);
 
-		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 12)), false);
+		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 12)), false, null);
 
 		assertEquals(List.of("/ch/1/in/conn/grp=A", "/ch/1/in/conn/in=12"), console.writes);
 		assertTrue(report.contains("LCL 1 -> A 12"), report);
@@ -62,7 +62,7 @@ class PatchToolsTest
 		}
 
 		tools.setPatch(List.of(new PatchSetting(1, "A", 1), new PatchSetting(2, "A", 2),
-			new PatchSetting(3, "A", 3)), false);
+			new PatchSetting(3, "A", 3)), false, null);
 
 		assertEquals(List.of("/ch/1/in/conn/grp=A", "/ch/1/in/conn/in=1", "/ch/2/in/conn/grp=A",
 			"/ch/2/in/conn/in=2", "/ch/3/in/conn/grp=A", "/ch/3/in/conn/in=3"), console.writes);
@@ -73,7 +73,7 @@ class PatchToolsTest
 	{
 		patched(9, "LCL", 9);
 
-		String report = tools.setPatch(List.of(new PatchSetting(9, "OFF", null)), false);
+		String report = tools.setPatch(List.of(new PatchSetting(9, "OFF", null)), false, null);
 
 		assertEquals(List.of("/ch/9/in/conn/grp=OFF"), console.writes);
 		assertTrue(report.contains("unpatched"), report);
@@ -86,7 +86,7 @@ class PatchToolsTest
 		patched(1, "LCL", 1);
 		console.state.put("/ch/1/$name", ScriptedWingClient.reading("/ch/1/$name", "Stage Kick"));
 
-		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 1)), false);
+		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 1)), false, null);
 
 		assertTrue(report.contains("strip now shows \"Stage Kick\""), report);
 	}
@@ -96,7 +96,7 @@ class PatchToolsTest
 	{
 		patched(1, "LCL", 1);
 
-		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 12)), true);
+		String report = tools.setPatch(List.of(new PatchSetting(1, "A", 12)), true, null);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("LCL 1 -> A 12"), report);
@@ -107,7 +107,7 @@ class PatchToolsTest
 	{
 		patched(1, "LCL", 1);
 
-		tools.setPatch(List.of(new PatchSetting(1, "lcl", 4)), false);
+		tools.setPatch(List.of(new PatchSetting(1, "lcl", 4)), false, null);
 
 		assertTrue(console.writes.contains("/ch/1/in/conn/grp=LCL"), console.writes.toString());
 	}
@@ -118,17 +118,17 @@ class PatchToolsTest
 		patched(1, "LCL", 1);
 
 		ToolCallException thrown = assertThrows(ToolCallException.class,
-			() -> tools.setPatch(List.of(new PatchSetting(1, "DANTE", 1)), false));
+			() -> tools.setPatch(List.of(new PatchSetting(1, "DANTE", 1)), false, null));
 		assertTrue(thrown.getMessage().contains("LCL"), thrown.getMessage());
 
 		assertThrows(ToolCallException.class,
-			() -> tools.setPatch(List.of(new PatchSetting(1, "A", 99)), false),
+			() -> tools.setPatch(List.of(new PatchSetting(1, "A", 99)), false, null),
 			"the console describes inputs as 1-64");
 		assertThrows(ToolCallException.class,
-			() -> tools.setPatch(List.of(new PatchSetting(41, "A", 1)), false));
+			() -> tools.setPatch(List.of(new PatchSetting(41, "A", 1)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setPatch(List.of(new PatchSetting(1, "A", null)), false));
-		assertThrows(ToolCallException.class, () -> tools.setPatch(List.of(), false));
+			() -> tools.setPatch(List.of(new PatchSetting(1, "A", null)), false, null));
+		assertThrows(ToolCallException.class, () -> tools.setPatch(List.of(), false, null));
 		assertEquals(List.of(), console.writes);
 	}
 }

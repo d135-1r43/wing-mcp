@@ -12,6 +12,10 @@ import java.util.stream.Collectors;
 
 import net.herhoffer.wing.transport.WingValue;
 
+import net.herhoffer.wing.mcp.console.Steps;
+
+import io.quarkiverse.mcp.server.Progress;
+import io.quarkiverse.mcp.server.ProgressTracker;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -58,7 +62,7 @@ public class PatchTools
 		@ToolArg(description = "Channels to patch: channel, group (LCL, A, B, C, SC, ... or OFF) and input number") //
 		List<PatchSetting> patches,
 		@ToolArg(description = "Report what would be written without sending anything", required = false) //
-		Boolean dryRun)
+		Boolean dryRun, Progress progress)
 	{
 		if (patches == null || patches.isEmpty())
 		{
@@ -74,8 +78,10 @@ public class PatchTools
 		}
 
 		List<String> report = new ArrayList<>(patches.size());
+		ProgressTracker done = Steps.over(progress, patches.size(), "channel");
 		for (PatchSetting patch : patches)
 		{
+			Steps.advance(done);
 			InputSource before = desk.sourceOf(patch.channel());
 			List<Change> changes = changesFor(patch);
 			if (Boolean.TRUE.equals(dryRun))

@@ -151,6 +151,27 @@ Every tool also carries MCP annotations, so a client knows what it is calling be
 non-destructive and idempotent, because they all set a parameter to a stated value — nothing is
 deleted, and calling one twice changes nothing further.
 
+## Asking the operator, and saying how far along it is
+
+Writes to main outputs and matrices are confirmed by **asking the person at the desk**, through MCP
+elicitation, rather than by trusting a flag:
+
+```
+server asks:      Write /main/1/fdr? This is a main output or matrix — it can silence or blast the room.
+operator declines: The operator did not confirm the write to /main/1/fdr, so nothing was sent.
+```
+
+A model can always set `confirm=true` for itself; it cannot answer this. Clients that cannot ask fall
+back to the `confirm` argument, which is what the guard was before.
+
+Long jobs report **progress** when the client asks for it by sending a progress token — reading forty
+channels is a few seconds of round trips, and going quiet for that long tells nobody anything:
+
+```
+progress: channel 1 of 12 (1/12)
+progress: channel 2 of 12 (2/12)
+```
+
 ## Tools
 
 | Tool | What it does |

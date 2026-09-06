@@ -46,7 +46,7 @@ class PreampToolsTest
 	{
 		patch(1, "LCL", 1);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, 17.5, null)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, 17.5, null)), false, null);
 
 		assertEquals(List.of("/io/in/LCL/1/g=17.5"), console.writes);
 		assertTrue(report.contains("gain 17.5 dB"), report);
@@ -57,7 +57,7 @@ class PreampToolsTest
 	{
 		patch(3, "A", 7);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(3, null, true)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(3, null, true)), false, null);
 
 		assertEquals(List.of("/io/in/A/7/vph=1"), console.writes);
 		assertTrue(report.contains("48V ON"), report);
@@ -69,7 +69,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 		console.putInt("/io/in/LCL/1/vph", 1);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, null, false)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, null, false)), false, null);
 
 		assertEquals(List.of("/io/in/LCL/1/vph=0"), console.writes);
 		assertTrue(report.contains("48V off"), report);
@@ -81,7 +81,7 @@ class PreampToolsTest
 	{
 		patch(1, "LCL", 1);
 
-		tools.setPreamp(List.of(new PreampSetting(1, 12.5, null)), false);
+		tools.setPreamp(List.of(new PreampSetting(1, 12.5, null)), false, null);
 
 		assertTrue(console.writes.stream().noneMatch(write -> write.contains("vph")), console.writes.toString());
 	}
@@ -92,7 +92,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 		patch(2, "LCL", 2);
 
-		tools.setPreamp(List.of(new PreampSetting(1, 10.0, true), new PreampSetting(2, 15.0, false)), false);
+		tools.setPreamp(List.of(new PreampSetting(1, 10.0, true), new PreampSetting(2, 15.0, false)), false, null);
 
 		assertEquals(List.of("/io/in/LCL/1/g=10.0", "/io/in/LCL/1/vph=1", "/io/in/LCL/2/g=15.0",
 			"/io/in/LCL/2/vph=0"), console.writes);
@@ -105,7 +105,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 		console.snapFloatsTo(2.5f);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, 18.5, null)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, 18.5, null)), false, null);
 
 		assertTrue(report.contains("gain 17.5 dB"), report);
 		assertTrue(report.contains("settled on its nearest step"), report);
@@ -119,7 +119,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 		console.dropWrites = 1;
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, 10.0, null)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, 10.0, null)), false, null);
 
 		assertTrue(report.contains("gain 10.0 dB"), report);
 		assertTrue(!report.contains("settled"), report);
@@ -132,7 +132,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 		console.ignoreWrites = true;
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, null, true)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, null, true)), false, null);
 
 		assertTrue(report.contains("48V did not take"), report);
 	}
@@ -142,7 +142,7 @@ class PreampToolsTest
 	{
 		patch(1, "LCL", 1);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(1, 18.5, true)), true);
+		String report = tools.setPreamp(List.of(new PreampSetting(1, 18.5, true)), true, null);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("would set gain 18.5 dB, 48V on"), report);
@@ -153,7 +153,7 @@ class PreampToolsTest
 	{
 		patch(9, "OFF", 0);
 
-		String report = tools.setPreamp(List.of(new PreampSetting(9, 10.0, null)), false);
+		String report = tools.setPreamp(List.of(new PreampSetting(9, 10.0, null)), false, null);
 
 		assertEquals(List.of(), console.writes);
 		assertTrue(report.contains("nothing patched"), report);
@@ -166,7 +166,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 
 		ToolCallException thrown = assertThrows(ToolCallException.class,
-			() -> tools.setPreamp(List.of(new PreampSetting(1, 60.0, null)), false));
+			() -> tools.setPreamp(List.of(new PreampSetting(1, 60.0, null)), false, null));
 
 		assertTrue(thrown.getMessage().contains("silently clamped"), thrown.getMessage());
 		assertTrue(thrown.getMessage().contains("45"), thrown.getMessage());
@@ -176,15 +176,15 @@ class PreampToolsTest
 	@Test
 	void refusesNonsensicalRequests()
 	{
-		assertThrows(ToolCallException.class, () -> tools.setPreamp(List.of(), false));
-		assertThrows(ToolCallException.class, () -> tools.setPreamp(null, false));
+		assertThrows(ToolCallException.class, () -> tools.setPreamp(List.of(), false, null));
+		assertThrows(ToolCallException.class, () -> tools.setPreamp(null, false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setPreamp(List.of(new PreampSetting(41, 10.0, null)), false));
+			() -> tools.setPreamp(List.of(new PreampSetting(41, 10.0, null)), false, null));
 		patch(1, "LCL", 1);
 		assertThrows(ToolCallException.class,
-			() -> tools.setPreamp(List.of(new PreampSetting(1, -20.0, null)), false));
+			() -> tools.setPreamp(List.of(new PreampSetting(1, -20.0, null)), false, null));
 		assertThrows(ToolCallException.class,
-			() -> tools.setPreamp(List.of(new PreampSetting(1, null, null)), false));
+			() -> tools.setPreamp(List.of(new PreampSetting(1, null, null)), false, null));
 	}
 
 	@Test
@@ -194,7 +194,7 @@ class PreampToolsTest
 		patch(1, "LCL", 1);
 
 		assertThrows(ToolCallException.class, () -> tools.setPreamp(
-			List.of(new PreampSetting(1, 10.0, null), new PreampSetting(1, 99.0, null)), false));
+			List.of(new PreampSetting(1, 10.0, null), new PreampSetting(1, 99.0, null)), false, null));
 
 		assertEquals(List.of(), console.writes, "a bad line must not leave half the preamps set");
 	}

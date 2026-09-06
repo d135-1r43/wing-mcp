@@ -75,7 +75,7 @@ class WingToolsTest
 	{
 		console.state.put("/ch/40/name", ScriptedWingClient.reading("/ch/40/name", ""));
 
-		String result = tools.wingSet("/ch/40/name", "Talkback", null);
+		String result = tools.wingSet("/ch/40/name", "Talkback", null, null);
 
 		assertEquals("/ch/40/name: \"\" -> \"Talkback\"", result);
 		assertEquals(List.of("/ch/40/name=Talkback"), console.writes);
@@ -88,7 +88,7 @@ class WingToolsTest
 		console.state.put("/ch/40/name", ScriptedWingClient.reading("/ch/40/name", "Unchanged"));
 		console.ignoreWrites = true;
 
-		String result = tools.wingSet("/ch/40/name", "Talkback", null);
+		String result = tools.wingSet("/ch/40/name", "Talkback", null, null);
 
 		assertTrue(result.contains("still \"Unchanged\""), result);
 		assertTrue(result.contains("did not take"), result);
@@ -101,7 +101,7 @@ class WingToolsTest
 		console.state.put("/ch/1/clink", ScriptedWingClient.reading("/ch/1/clink", "1"));
 		console.ignoreWrites = true;
 
-		String result = tools.wingSet("/ch/1/clink", "1", null);
+		String result = tools.wingSet("/ch/1/clink", "1", null, null);
 
 		assertTrue(result.contains("already"), result);
 		assertTrue(!result.contains("did not take"), result);
@@ -114,7 +114,7 @@ class WingToolsTest
 		console.state.put("/ch/1/fdr", ScriptedWingClient.reading("/ch/1/fdr", "-10.0"));
 		console.ignoreWrites = true;
 
-		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null).contains("already"));
+		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null, null).contains("already"));
 	}
 
 	@Test
@@ -124,7 +124,7 @@ class WingToolsTest
 		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-oo", WingValue.of(-144.0f), 0.0f));
 		console.ignoreWrites = true;
 
-		assertTrue(tools.wingSet("/ch/1/fdr", "-144", null).contains("already"));
+		assertTrue(tools.wingSet("/ch/1/fdr", "-144", null, null).contains("already"));
 	}
 
 	@Test
@@ -134,14 +134,14 @@ class WingToolsTest
 		console.state.put("/ch/1/fdr", new WingReading("/ch/1/fdr", "-oo", WingValue.of(-144.0f), 0.0f));
 		console.ignoreWrites = true;
 
-		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null).contains("did not take"));
+		assertTrue(tools.wingSet("/ch/1/fdr", "-10", null, null).contains("did not take"));
 	}
 
 	@Test
 	void refusesToCommitConsoleStateToFlash()
 	{
 		ToolCallException thrown = assertThrows(ToolCallException.class,
-			() -> tools.wingSet("/$ctl/lib/$savenow", "1", true));
+			() -> tools.wingSet("/$ctl/lib/$savenow", "1", true, null));
 
 		assertTrue(thrown.getMessage().contains("flash"), thrown.getMessage());
 		assertEquals(List.of(), console.writes);
@@ -154,7 +154,7 @@ class WingToolsTest
 		for (String address : List.of("/main/1/fdr", "/main/1/mute", "/mtx/1/fdr", "/io/altsw"))
 		{
 			ToolCallException thrown = assertThrows(ToolCallException.class,
-				() -> tools.wingSet(address, "0", null), address + " should be guarded");
+				() -> tools.wingSet(address, "0", null, null), address + " should be guarded");
 			assertTrue(thrown.getMessage().contains("confirm=true"), thrown.getMessage());
 		}
 		assertEquals(List.of(), console.writes, "nothing may reach the console before confirmation");
@@ -165,7 +165,7 @@ class WingToolsTest
 	{
 		console.state.put("/main/1/fdr", ScriptedWingClient.reading("/main/1/fdr", "-oo"));
 
-		tools.wingSet("/main/1/fdr", "-10", true);
+		tools.wingSet("/main/1/fdr", "-10", true, null);
 
 		assertEquals(List.of("/main/1/fdr=-10"), console.writes);
 	}
@@ -175,7 +175,7 @@ class WingToolsTest
 	{
 		console.state.put("/ch/1/fdr", ScriptedWingClient.reading("/ch/1/fdr", "-oo"));
 
-		tools.wingSet("/ch/1/fdr", "-10", null);
+		tools.wingSet("/ch/1/fdr", "-10", null, null);
 
 		assertEquals(List.of("/ch/1/fdr=-10"), console.writes);
 	}
@@ -207,6 +207,6 @@ class WingToolsTest
 		assertThrows(ToolCallException.class, () -> tools.wingGet(null));
 		assertThrows(ToolCallException.class, () -> tools.wingGet(""));
 		assertThrows(ToolCallException.class, () -> tools.wingGet("ch/1/name"));
-		assertThrows(ToolCallException.class, () -> tools.wingSet("/ch/1/name", null, null));
+		assertThrows(ToolCallException.class, () -> tools.wingSet("/ch/1/name", null, null, null));
 	}
 }
