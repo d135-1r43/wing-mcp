@@ -8,9 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
@@ -43,35 +45,10 @@ public class ProcessingTools
 	 * Ranges as this console describes them; a node request with "?" is where
 	 * these come from.
 	 */
-	private static final double LOW_CUT_MIN_HZ = 20.0;
-
-	private static final double LOW_CUT_MAX_HZ = 2000.0;
-
-	private static final double HIGH_CUT_MIN_HZ = 50.0;
-
-	private static final double HIGH_CUT_MAX_HZ = 20000.0;
-
-	private static final double EQ_MIN_HZ = 20.0;
-
-	private static final double EQ_MAX_HZ = 20000.0;
-
-	private static final double EQ_MIN_GAIN = -15.0;
-
-	private static final double EQ_MAX_GAIN = 15.0;
-
-	private static final double EQ_MIN_Q = 0.44;
-
-	private static final double EQ_MAX_Q = 10.0;
 
 	/** The console's band names mapped to the address prefixes it uses. */
 	private static final Map<String, String> BANDS = Map.of("low", "l", "1", "1", "2", "2", "3", "3", "4",
 		"4", "high", "h");
-
-	private static final List<String> SHELVABLE = List.of("low", "high");
-
-	/** The compressor offers these ratios and nothing between them. */
-	private static final List<Double> RATIOS = List.of(1.1, 1.2, 1.3, 1.5, 1.7, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0,
-		6.0, 8.0, 10.0, 20.0, 50.0, 100.0);
 
 	private final Desk desk;
 
@@ -151,7 +128,7 @@ public class ProcessingTools
 		compressors.forEach(ProcessingTools::validate);
 		if (Boolean.TRUE.equals(dryRun))
 		{
-			return run(compressors, ProcessingTools::changesFor, CompressorSetting::channel, dryRun);
+			return run(compressors, this::changesFor, CompressorSetting::channel, dryRun);
 		}
 
 		List<String> report = new ArrayList<>(compressors.size());
@@ -211,11 +188,21 @@ public class ProcessingTools
 	private <T> String run(List<T> settings, java.util.function.Function<T, List<Change>> toChanges,
 		java.util.function.ToIntFunction<T> channelOf, Boolean dryRun)
 	{
-		List<String> report = new ArrayList<>(settings.size());
-		for (T setting : settings)
+		// Every change is worked out and checked against the console before any
+		// of it is sent, so a bad
+		// line late in the list cannot leave the desk half-changed.
+		List<List<Change>> planned = settings.stream().map(toChanges).toList();
+		if (!Boolean.TRUE.equals(dryRun))
 		{
+			desk.check(planned.stream().flatMap(List::stream).toList());
+		}
+
+		List<String> report = new ArrayList<>(settings.size());
+		for (int index = 0; index < settings.size(); index++)
+		{
+			T setting = settings.get(index);
 			int channel = channelOf.applyAsInt(setting);
-			List<Change> changes = toChanges.apply(setting);
+			List<Change> changes = planned.get(index);
 			if (changes.isEmpty())
 			{
 				report.add("ch %d: nothing to change".formatted(channel));
@@ -303,7 +290,7 @@ public class ProcessingTools
 		return changes;
 	}
 
-	private static List<Change> changesFor(CompressorSetting comp)
+	private List<Change> changesFor(CompressorSetting comp)
 	{
 		String node = "/ch/" + comp.channel() + "/dyn/";
 		List<Change> changes = new ArrayList<>();
@@ -323,7 +310,7 @@ public class ProcessingTools
 		}
 		if (comp.ratio() != null)
 		{
-			changes.add(Change.of(node + "ratio", WingValue.of(format(nearestRatio(comp.ratio()))),
+			changes.add(Change.of(node + "ratio", WingValue.of(format(nearestRatio(node + "ratio", comp.ratio()))),
 				"ratio", ""));
 		}
 		if (comp.attackMs() != null)
@@ -345,11 +332,30 @@ public class ProcessingTools
 		return changes;
 	}
 
-	/** The console offers fixed ratios; asking for 4.2 means asking for 4.0. */
-	static double nearestRatio(double asked)
+	/**
+	 * The console offers a fixed set of ratios and nothing between them, and it
+	 * publishes that set, so the nearest is picked from what this desk actually
+	 * lists rather than from a copy of the list.
+	 */
+	double nearestRatio(String address, double asked)
 	{
-		return RATIOS.stream().min((a, b) -> Double.compare(Math.abs(a - asked), Math.abs(b - asked)))
-			.orElseThrow();
+		List<Double> offered = desk.describe(address).map(ParameterDescription::options).orElse(List.of())
+			.stream().map(ProcessingTools::asNumber).filter(Objects::nonNull).toList();
+		return offered.isEmpty() ? asked
+			: offered.stream().min((a, b) -> Double.compare(Math.abs(a - asked), Math.abs(b - asked)))
+				.orElseThrow();
+	}
+
+	private static Double asNumber(String option)
+	{
+		try
+		{
+			return Double.valueOf(option.trim());
+		}
+		catch (NumberFormatException notANumber)
+		{
+			return null;
+		}
 	}
 
 	/**
@@ -368,10 +374,6 @@ public class ProcessingTools
 		require(filter.lowCut() != null || filter.lowCutHz() != null || filter.highCut() != null
 			|| filter.highCutHz() != null,
 			"Channel " + filter.channel() + " has no filter setting; there is nothing to do for it.");
-		range(filter.lowCutHz(), LOW_CUT_MIN_HZ, LOW_CUT_MAX_HZ, "Low cut frequency", "Hz",
-			filter.channel());
-		range(filter.highCutHz(), HIGH_CUT_MIN_HZ, HIGH_CUT_MAX_HZ, "High cut frequency", "Hz",
-			filter.channel());
 	}
 
 	private static void validate(EqSetting eq)
@@ -384,16 +386,15 @@ public class ProcessingTools
 			require(band.band() != null && BANDS.containsKey(band.band().toLowerCase(Locale.ROOT)),
 				"\"" + band.band() + "\" is not an EQ band on channel " + eq.channel()
 					+ ". The bands are low, 1, 2, 3, 4, high.");
-			range(band.gainDb(), EQ_MIN_GAIN, EQ_MAX_GAIN, "EQ gain", "dB", eq.channel());
-			range(band.frequencyHz(), EQ_MIN_HZ, EQ_MAX_HZ, "EQ frequency", "Hz", eq.channel());
-			range(band.q(), EQ_MIN_Q, EQ_MAX_Q, "Q", "", eq.channel());
 			if (band.shape() != null)
 			{
 				String shape = band.shape().toUpperCase(Locale.ROOT);
 				require(shape.equals("PEQ") || shape.equals("SHV"),
 					"EQ shape is PEQ or SHV, not \"" + band.shape() + "\".");
-				require(SHELVABLE.contains(band.band().toLowerCase(Locale.ROOT)),
-					"Only the low and high bands can be a shelf; band " + band.band() + " cannot.");
+				// Whether this band can be a shelf is the console's to say: a
+				// middle band has no shelf
+				// parameter at all, and the write is refused against its
+				// description rather than here.
 			}
 		}
 	}
@@ -405,10 +406,6 @@ public class ProcessingTools
 			|| comp.attackMs() != null || comp.releaseMs() != null || comp.makeupDb() != null
 			|| comp.model() != null,
 			"Channel " + comp.channel() + " has no compressor setting; there is nothing to do for it.");
-		range(comp.thresholdDb(), -60.0, 0.0, "Threshold", "dB", comp.channel());
-		range(comp.makeupDb(), -6.0, 12.0, "Makeup gain", "dB", comp.channel());
-		range(comp.attackMs(), 0.0, 120.0, "Attack", "ms", comp.channel());
-		range(comp.releaseMs(), 4.0, 4000.0, "Release", "ms", comp.channel());
 		if (comp.ratio() != null)
 		{
 			require(comp.ratio() >= 1.1 && comp.ratio() <= 100.0, String.format(Locale.ROOT,
@@ -421,24 +418,6 @@ public class ProcessingTools
 	{
 		require(channel >= FIRST_CHANNEL && channel <= LAST_CHANNEL, "Channel " + channel
 			+ " does not exist; channels are " + FIRST_CHANNEL + "-" + LAST_CHANNEL + ".");
-	}
-
-	/**
-	 * Refuses an out-of-range value rather than sending it: the console clamps
-	 * silently, so a value it cannot use would come back as something nobody
-	 * asked for.
-	 */
-	private static void range(Double value, double lowest, double highest, String what, String unit,
-		int channel)
-	{
-		if (value != null && (value < lowest || value > highest))
-		{
-			throw new ToolCallException(String.format(Locale.ROOT,
-				"%s %.1f%s is out of range for channel %d; it runs %.1f to %.1f%s. The console silently "
-					+ "clamps out-of-range values, so this is refused rather than sent.",
-				what, value, unit.isEmpty() ? "" : " " + unit, channel, lowest, highest,
-				unit.isEmpty() ? "" : " " + unit));
-		}
 	}
 
 	private static void require(boolean condition, String message)

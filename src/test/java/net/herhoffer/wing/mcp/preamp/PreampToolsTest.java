@@ -36,6 +36,9 @@ class PreampToolsTest
 		console.putInt("/ch/" + channel + "/in/conn/in", socket);
 		console.putFloat("/io/in/" + group + "/" + socket + "/g", 0.0f);
 		console.putInt("/io/in/" + group + "/" + socket + "/vph", 0);
+		// Word for word what a WING Compact says about a local input.
+		console.describes("/io/in/" + group + "/" + socket, "  g              lin [-2.5 .. 45.0 dB], 20 steps",
+			"  vph            int [0 .. 1]");
 	}
 
 	@Test
@@ -160,10 +163,13 @@ class PreampToolsTest
 	@DisplayName("out-of-range gain is refused rather than silently clamped by the console")
 	void refusesGainOutsideWhatAnyPreampAccepts()
 	{
+		patch(1, "LCL", 1);
+
 		ToolCallException thrown = assertThrows(ToolCallException.class,
 			() -> tools.setPreamp(List.of(new PreampSetting(1, 60.0, null)), false));
 
-		assertTrue(thrown.getMessage().contains("45.5"), thrown.getMessage());
+		assertTrue(thrown.getMessage().contains("silently clamped"), thrown.getMessage());
+		assertTrue(thrown.getMessage().contains("45"), thrown.getMessage());
 		assertEquals(List.of(), console.writes);
 	}
 
@@ -174,6 +180,7 @@ class PreampToolsTest
 		assertThrows(ToolCallException.class, () -> tools.setPreamp(null, false));
 		assertThrows(ToolCallException.class,
 			() -> tools.setPreamp(List.of(new PreampSetting(41, 10.0, null)), false));
+		patch(1, "LCL", 1);
 		assertThrows(ToolCallException.class,
 			() -> tools.setPreamp(List.of(new PreampSetting(1, -20.0, null)), false));
 		assertThrows(ToolCallException.class,

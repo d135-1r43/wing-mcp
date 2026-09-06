@@ -132,10 +132,18 @@ an out-of-range value or the wrong wire type is refused with the desk's wording 
 clamped or ignored. It found a real one: the manual gives a channel preamp as -3..45.5 dB, and this
 Compact's local inputs describe themselves as -2.5..45.0.
 
-Tool-level constants stay as a coarse, protocol-wide bound — they fail fast and offline, and a stage
-box may be wider than a local input. The schema narrows that to the desk actually plugged in. When the
-console will not describe something, nothing is checked; validation is a courtesy, and a courtesy that
-fails must not stop the work.
+**No hardcoded ranges.** Not a range, not an enumerated list, not a wire type, not a text limit — if
+the console describes it, the console owns it. A constant copied from the manual is a claim about
+every WING ever built; the description is a fact about the one in front of us, and where they
+disagree the manual has been wrong.
+
+What stays in the code is what the console does not describe: how many channels and buses exist
+(structure, not a parameter), retry counts and tolerances (behaviour), and the guarded-address list
+(our safety policy, not the desk's).
+
+Tools plan every write first, check the whole batch with `Desk.check`, and only then send, so a bad
+line late in a list cannot leave the desk half-changed. When the console will not describe something,
+nothing is checked; validation is a courtesy, and a courtesy that fails must not stop the work.
 
 ### Ask the node what it has before writing to it
 

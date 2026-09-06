@@ -36,6 +36,9 @@ class PatchToolsTest
 		console.putInt("/ch/" + channel + "/in/conn/in", socket);
 		console.state.put("/ch/" + channel + "/$name",
 			ScriptedWingClient.reading("/ch/" + channel + "/$name", ""));
+		console.describes("/ch/" + channel + "/in/conn",
+			"  grp            list [OFF, LCL, AUX, A, B, C, SC, USB, CRD, MOD, PLAY, AES, USR, OSC, BUS, MAIN, MTX]",
+			"  in             int [1 .. 64]");
 	}
 
 	@Test
@@ -112,12 +115,15 @@ class PatchToolsTest
 	@Test
 	void refusesWhatTheConsoleDoesNotHave()
 	{
+		patched(1, "LCL", 1);
+
 		ToolCallException thrown = assertThrows(ToolCallException.class,
 			() -> tools.setPatch(List.of(new PatchSetting(1, "DANTE", 1)), false));
 		assertTrue(thrown.getMessage().contains("LCL"), thrown.getMessage());
 
 		assertThrows(ToolCallException.class,
-			() -> tools.setPatch(List.of(new PatchSetting(1, "A", 99)), false));
+			() -> tools.setPatch(List.of(new PatchSetting(1, "A", 99)), false),
+			"the console describes inputs as 1-64");
 		assertThrows(ToolCallException.class,
 			() -> tools.setPatch(List.of(new PatchSetting(41, "A", 1)), false));
 		assertThrows(ToolCallException.class,

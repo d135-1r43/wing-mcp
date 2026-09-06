@@ -84,6 +84,8 @@ Claude (MCP client)
 
 ### 4.2 Schema cache
 - **Built.** Lazy per node, on first use: a `,s ?` request → wire type, range, unit, enum options, read-only flag. Cached in memory; `forget(node)` for when a node's shape changes (C19: a dynamics model decides which parameters exist).
+- **The only source of ranges.** No tool holds a range, an enumerated list, a wire type or a text limit any more; a constant copied from the manual is a claim about every WING, the description is a fact about this one.
+- A parameter the console did not list, on a node it did describe, is refused by name rather than left to time out — which covers both a typo and a model that dropped it (C19).
 - Used for pre-send validation in `Desk`: an out-of-range value or a wrong wire type is refused with the console's own wording rather than silently clamped (C14) or ignored (C20).
 - The desk beats the manual where they disagree, and they do: the manual gives a channel preamp as -3..45.5 dB, a Compact's local inputs describe -2.5..45.0 in 20 steps.
 - A console that will not describe a node is not an error — nothing is validated and the work proceeds.

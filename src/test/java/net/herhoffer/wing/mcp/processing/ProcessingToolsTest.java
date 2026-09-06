@@ -35,6 +35,9 @@ class ProcessingToolsTest
 		console.putFloat("/ch/" + channel + "/flt/lcf", 100.0f);
 		console.putInt("/ch/" + channel + "/flt/hc", 0);
 		console.putFloat("/ch/" + channel + "/flt/hcf", 10000.0f);
+		console.describes("/ch/" + channel + "/flt", "  lc             int [0 .. 1]",
+			"  lcf            log [20.0 .. 2k00 Hz], 641 steps", "  hc             int [0 .. 1]",
+			"  hcf            log [50.0 .. 20k00 Hz], 833 steps");
 	}
 
 	private void eq(int channel)
@@ -48,6 +51,17 @@ class ProcessingToolsTest
 			console.state.put("/ch/" + channel + "/eq/" + band + "eq",
 				ScriptedWingClient.reading("/ch/" + channel + "/eq/" + band + "eq", "PEQ"));
 		}
+		// Only the low and high bands have a shelf parameter; the middle ones
+		// simply do not exist.
+		List<String> described = new java.util.ArrayList<>(List.of("  on             int [0 .. 1]",
+			"  leq            list [PEQ, SHV]", "  heq            list [PEQ, SHV]"));
+		for (String band : List.of("l", "1", "2", "3", "4", "h"))
+		{
+			described.add("  " + band + "g             lin [-15.0 .. +15.0 dB], 301 steps");
+			described.add("  " + band + "f             log [20.0 .. 20k00 Hz], 961 steps");
+			described.add("  " + band + "q             log [0.44 .. 10.00], 181 steps");
+		}
+		console.describes("/ch/" + channel + "/eq", described.toArray(String[]::new));
 	}
 
 	private void compressor(int channel)
@@ -61,8 +75,12 @@ class ProcessingToolsTest
 		console.putFloat("/ch/" + channel + "/dyn/att", 10.0f);
 		console.putFloat("/ch/" + channel + "/dyn/rel", 100.0f);
 		console.putFloat("/ch/" + channel + "/dyn/gain", 0.0f);
-		console.describes("/ch/" + channel + "/dyn", "on", "mdl", "mix", "gain", "thr", "ratio", "knee",
-			"det", "att", "hld", "rel", "env", "auto");
+		console.describes("/ch/" + channel + "/dyn", "  on             int [0 .. 1]",
+			"  mdl            list [GATE, DUCK, COMP, LA, 76LA]",
+			"  gain           lin [-6.0 .. 12.0 dB], 37 steps",
+			"  thr            lin [-60.0 .. 0.0 dB], 121 steps",
+			"  ratio          list [1.1, 1.2, 1.3, 1.5, 1.7, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0, 10, 20, 50, 100]",
+			"  att            lin [0 .. 120 ms], 121 steps", "  rel            log [4 .. 4000 ms], 121 steps");
 	}
 
 	@Test
@@ -130,10 +148,12 @@ class ProcessingToolsTest
 	@Test
 	void refusesAShelfOnAMiddleBand()
 	{
+		eq(12);
+
 		ToolCallException thrown = assertThrows(ToolCallException.class, () -> tools.setEq(
 			List.of(new EqSetting(12, null, List.of(new EqBand("2", null, null, null, "SHV")))), false));
 
-		assertTrue(thrown.getMessage().contains("Only the low and high bands"), thrown.getMessage());
+		assertTrue(thrown.getMessage().contains("does not exist"), thrown.getMessage());
 	}
 
 	@Test
@@ -180,13 +200,22 @@ class ProcessingToolsTest
 	}
 
 	@Test
-	@DisplayName("the console has fixed ratios, so a ratio between them becomes the nearest one")
+	@DisplayName("the console publishes its fixed ratios, and a value between them becomes the nearest")
 	void snapsRatioToWhatTheConsoleOffers()
 	{
-		assertEquals(4.0, ProcessingTools.nearestRatio(4.2));
-		assertEquals(3.5, ProcessingTools.nearestRatio(3.4));
-		assertEquals(100.0, ProcessingTools.nearestRatio(90.0));
-		assertEquals(1.1, ProcessingTools.nearestRatio(1.0));
+		compressor(12);
+
+		assertEquals(4.0, tools.nearestRatio("/ch/12/dyn/ratio", 4.2));
+		assertEquals(3.5, tools.nearestRatio("/ch/12/dyn/ratio", 3.4));
+		assertEquals(100.0, tools.nearestRatio("/ch/12/dyn/ratio", 90.0));
+		assertEquals(1.1, tools.nearestRatio("/ch/12/dyn/ratio", 1.0));
+	}
+
+	@Test
+	@DisplayName("a console that will not describe its ratios gets the value as asked")
+	void leavesTheRatioAloneWhenTheConsoleWillNotSay()
+	{
+		assertEquals(4.2, tools.nearestRatio("/ch/12/dyn/ratio", 4.2));
 	}
 
 	@Test
@@ -228,8 +257,12 @@ class ProcessingToolsTest
 	@DisplayName("out-of-range values are refused, because the console clamps them silently")
 	void refusesValuesTheConsoleWouldClamp()
 	{
+		filters(1);
+		eq(1);
+		compressor(1);
 		assertThrows(ToolCallException.class,
-			() -> tools.setFilters(List.of(new FilterSetting(1, true, 5000.0, null, null)), false));
+			() -> tools.setFilters(List.of(new FilterSetting(1, true, 5000.0, null, null)), false),
+			"the low cut stops at 2 kHz on this console");
 		assertThrows(ToolCallException.class, () -> tools.setEq(
 			List.of(new EqSetting(1, null, List.of(new EqBand("1", 30.0, null, null, null)))), false));
 		assertThrows(ToolCallException.class, () -> tools.setEq(
@@ -258,6 +291,7 @@ class ProcessingToolsTest
 	{
 		filters(1);
 
+		filters(2);
 		assertThrows(ToolCallException.class, () -> tools.setFilters(List.of(
 			new FilterSetting(1, true, 80.0, null, null), new FilterSetting(2, true, 9000.0, null, null)),
 			false));

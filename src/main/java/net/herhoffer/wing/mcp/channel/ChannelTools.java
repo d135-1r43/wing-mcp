@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
@@ -31,10 +32,6 @@ public class ChannelTools
 	private static final int FIRST_CHANNEL = 1;
 
 	private static final int LAST_CHANNEL = 40;
-
-	private static final int NAME_LIMIT = 16;
-
-	private static final int LAST_ICON = 999;
 
 	/**
 	 * How many times to write a label before giving up. Writes are
@@ -207,7 +204,7 @@ public class ChannelTools
 		String shownNamePath = patched ? "/ch/" + channel + "/$name" : namePath;
 		String shownColourPath = patched ? "/ch/" + channel + "/$col" : colourPath;
 
-		String wanted = truncated(label.name());
+		String wanted = truncated(namePath, label.name());
 		String shownName = "";
 		String shownColour = "";
 
@@ -283,20 +280,15 @@ public class ChannelTools
 				+ label.channel() + ". Use a name or an index: " + WingColour.allNames() + ". "
 				+ "The console silently clamps out-of-range values, so this is refused rather than sent.");
 		}
-		if (label.icon() != null && (label.icon() < 0 || label.icon() > LAST_ICON))
-		{
-			throw new ToolCallException(
-				"Icon " + label.icon() + " is out of range for channel " + label.channel() + "; 0-"
-					+ LAST_ICON + ".");
-		}
 	}
 
 	/**
 	 * What the console will keep of a name, so the read-back can be compared
 	 * honestly.
 	 */
-	private static String truncated(String name)
+	private String truncated(String address, String name)
 	{
-		return name.length() <= NAME_LIMIT ? name : name.substring(0, NAME_LIMIT);
+		int limit = desk.describe(address).flatMap(ParameterDescription::maxLength).orElse(name.length());
+		return name.length() <= limit ? name : name.substring(0, limit);
 	}
 }

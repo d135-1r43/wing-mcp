@@ -32,14 +32,6 @@ public class PatchTools
 
 	private static final int LAST_CHANNEL = 40;
 
-	private static final int FIRST_INPUT = 1;
-
-	private static final int LAST_INPUT = 64;
-
-	/** The groups this console accepts, as it lists them itself. */
-	private static final List<String> GROUPS = List.of("OFF", "LCL", "AUX", "A", "B", "C", "SC", "USB",
-		"CRD", "MOD", "PLAY", "AES", "USR", "OSC", "BUS", "MAIN", "MTX");
-
 	private final Desk desk;
 
 	@Inject
@@ -73,6 +65,12 @@ public class PatchTools
 				+ "[{\"channel\":1,\"group\":\"A\",\"input\":1}]");
 		}
 		patches.forEach(PatchTools::validate);
+
+		// Check the whole call against the console before sending any of it.
+		if (!Boolean.TRUE.equals(dryRun))
+		{
+			desk.check(patches.stream().flatMap(setting -> changesFor(setting).stream()).toList());
+		}
 
 		List<String> report = new ArrayList<>(patches.size());
 		for (PatchSetting patch : patches)
@@ -129,23 +127,16 @@ public class PatchTools
 			throw new ToolCallException("Channel " + patch.channel() + " does not exist; channels are "
 				+ FIRST_CHANNEL + "-" + LAST_CHANNEL + ".");
 		}
-		if (patch.group() == null || !GROUPS.contains(patch.group().toUpperCase(Locale.ROOT)))
+		if (patch.group() == null || patch.group().isBlank())
 		{
-			throw new ToolCallException("\"" + patch.group() + "\" is not an input group. Use one of: "
-				+ String.join(", ", GROUPS) + ".");
+			throw new ToolCallException("Channel " + patch.channel() + " needs an input group, e.g. LCL "
+				+ "for the console's own sockets or A for an AES50 stage box. The console will say which "
+				+ "groups it accepts if one is wrong.");
 		}
-		if (!"OFF".equalsIgnoreCase(patch.group()))
+		if (!"OFF".equalsIgnoreCase(patch.group()) && patch.input() == null)
 		{
-			if (patch.input() == null)
-			{
-				throw new ToolCallException("Channel " + patch.channel() + " needs an input number for "
-					+ "group " + patch.group().toUpperCase(Locale.ROOT) + ".");
-			}
-			if (patch.input() < FIRST_INPUT || patch.input() > LAST_INPUT)
-			{
-				throw new ToolCallException("Input " + patch.input() + " is out of range for channel "
-					+ patch.channel() + "; inputs are " + FIRST_INPUT + "-" + LAST_INPUT + ".");
-			}
+			throw new ToolCallException("Channel " + patch.channel() + " needs an input number for group "
+				+ patch.group().toUpperCase(Locale.ROOT) + ".");
 		}
 	}
 }

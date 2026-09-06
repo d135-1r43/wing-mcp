@@ -39,6 +39,9 @@ class SendToolsTest
 			0.0f));
 		console.state.put(node + "mode", ScriptedWingClient.reading(node + "mode", mode));
 		console.putFloat(node + "pan", 0.0f);
+		console.describes(node.substring(0, node.length() - 1), "  on             int [0 .. 1]",
+			"  lvl            fader [-oo .. 10.0 dB], 1024 steps", "  mode           list [PRE, POST, GRP]",
+			"  pan            lin [-100 .. +100], 201 steps");
 	}
 
 	private void named(int channel, String name)
@@ -148,6 +151,7 @@ class SendToolsTest
 	@Test
 	void refusesWhatTheConsoleWouldClampOrRejects()
 	{
+		send(1, 3, false, "-oo", "POST");
 		assertThrows(ToolCallException.class,
 			() -> tools.setSends(List.of(new SendSetting(1, 3, 20.0, null, null, null)), false));
 		assertThrows(ToolCallException.class,

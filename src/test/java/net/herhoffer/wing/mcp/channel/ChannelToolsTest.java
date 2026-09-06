@@ -54,6 +54,8 @@ class ChannelToolsTest
 		console.state.put(source + "/col", ScriptedWingClient.reading(source + "/col", "1"));
 		console.mirror("/ch/" + channel + "/$name", source + "/name");
 		console.mirror("/ch/" + channel + "/$col", source + "/col");
+		console.describes(source, "  col            int [1 .. 18]", "  name           string [16]",
+			"  icon           int [0 .. 999]");
 	}
 
 	@Test
@@ -211,8 +213,11 @@ class ChannelToolsTest
 			() -> tools.labelChannels(List.of(new ChannelLabel(41, "Kick", null, null)), false));
 		assertThrows(ToolCallException.class,
 			() -> tools.labelChannels(List.of(new ChannelLabel(0, "Kick", null, null)), false));
+		patch(1, "LCL", 1);
+		linkStripToSource(1, "LCL", 1);
 		assertThrows(ToolCallException.class,
-			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, 1000)), false));
+			() -> tools.labelChannels(List.of(new ChannelLabel(1, "Kick", null, 1000)), false),
+			"the console describes icons as 0-999");
 	}
 
 	@Test

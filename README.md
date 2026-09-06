@@ -99,6 +99,19 @@ desk can be asked what it accepts, and it is more accurate than the manual:
 The manual gives that preamp as -3..45.5 dB. This Compact's local inputs say -2.5..45.0. Without the
 check, -3 dB is accepted, clamped in silence, and nobody finds out.
 
+There are no hardcoded ranges left. Every range, enumerated list, wire type and text limit comes from
+the desk that is plugged in:
+
+```
+/ch/2/flt/lcf: lcf runs 20 to 2000 Hz on this console, so 5000 would be silently clamped
+/ch/1/send/3/mode: mode accepts PRE, POST, GRP — not "SIDEWAYS"
+/ch/12/eq/2eq does not exist. /ch/12/eq has: on, mdl, mix, lg, lf, lq, leq, 1g, 1f, 1q, ...
+```
+
+That last one matters more than it looks: only the low and high bands have a shelf parameter, and a
+dynamics model decides which parameters exist at all. Asking for something that is not there used to
+be a timeout; now it is a sentence naming what is.
+
 ## Preamp gain
 
 Gain is stepped and clamped by the console, and each input type differs. A WING Compact's local

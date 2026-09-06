@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.schema.SchemaCache;
 import net.herhoffer.wing.transport.WingClient;
 import net.herhoffer.wing.transport.WingConsoleException;
@@ -87,6 +90,32 @@ public class Desk
 	}
 
 	/**
+	 * Refuses anything in this batch the console would not take, before any of
+	 * it is sent.
+	 * <p>
+	 * Tools call this first so a bad line cannot leave half a desk changed.
+	 * {@link #apply(List)} does it too; calling both is free, since the
+	 * description is cached after the first round trip.
+	 */
+	public void check(List<Change> changes)
+	{
+		for (Change change : changes)
+		{
+			refuseWhatTheConsoleWouldNotTake(change.address(), change.value());
+		}
+	}
+
+	/**
+	 * What the console says about a parameter, for the rare case where a tool
+	 * needs more than a yes or no — picking the nearest of an enumerated set of
+	 * ratios, for instance.
+	 */
+	public Optional<ParameterDescription> describe(String address)
+	{
+		return schema.of(address);
+	}
+
+	/**
 	 * Writes a set of parameters, reads each back, and resends the ones that
 	 * did not arrive.
 	 * <p>
@@ -163,6 +192,18 @@ public class Desk
 		schema.of(address).flatMap(parameter -> parameter.reject(value)).ifPresent(complaint -> {
 			throw new ToolCallException(address + ": " + complaint);
 		});
+
+		// A parameter the console did not list, on a node it did describe, does
+		// not exist: a typo, or a
+		// model that dropped it (C19). Writing it would simply never be
+		// answered, so say so instead.
+		int lastSlash = address.lastIndexOf('/');
+		Map<String, ParameterDescription> node = schema.node(address.substring(0, lastSlash));
+		if (!node.isEmpty() && !node.containsKey(address.substring(lastSlash + 1)))
+		{
+			throw new ToolCallException(address + " does not exist. " + address.substring(0, lastSlash)
+				+ " has: " + String.join(", ", node.keySet()));
+		}
 	}
 
 	/** Which parameters a node currently exposes, by name. */
@@ -194,6 +235,11 @@ public class Desk
 		{
 			throw new ToolCallException("The console did not answer when asked what is patched to channel "
 				+ channel + ". It may be off or on another network.", e);
+		}
+		catch (WingConsoleException e)
+		{
+			throw new ToolCallException("The console would not say what is patched to channel " + channel
+				+ ": " + e.consoleMessage(), e);
 		}
 	}
 }

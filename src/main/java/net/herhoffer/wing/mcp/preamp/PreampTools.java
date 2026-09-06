@@ -1,5 +1,6 @@
 package net.herhoffer.wing.mcp.preamp;
 
+import net.herhoffer.wing.mcp.console.Change;
 import net.herhoffer.wing.mcp.console.Desk;
 import net.herhoffer.wing.mcp.console.InputSource;
 
@@ -29,14 +30,6 @@ public class PreampTools
 	private static final int FIRST_CHANNEL = 1;
 
 	private static final int LAST_CHANNEL = 40;
-
-	/**
-	 * The widest range the manual gives across input types; each input reports
-	 * its own, narrower one.
-	 */
-	private static final double LOWEST_GAIN = -3.0;
-
-	private static final double HIGHEST_GAIN = 45.5;
 
 	/**
 	 * Gain is stepped, so "landed" means within half a step, not exactly equal.
@@ -84,12 +77,41 @@ public class PreampTools
 		}
 		preamps.forEach(PreampTools::validate);
 
+		// Check every write against the console before sending any of them: a
+		// bad line late in the list
+		// must not leave the earlier channels already changed.
+		if (!Boolean.TRUE.equals(dryRun))
+		{
+			desk.check(preamps.stream().flatMap(preamp -> plannedChanges(preamp).stream()).toList());
+		}
+
 		List<String> report = new ArrayList<>(preamps.size());
 		for (PreampSetting preamp : preamps)
 		{
 			report.add(Boolean.TRUE.equals(dryRun) ? plan(preamp) : apply(preamp));
 		}
 		return String.join("\n", report);
+	}
+
+	/** What this setting would write, for checking before anything is sent. */
+	private List<Change> plannedChanges(PreampSetting preamp)
+	{
+		InputSource source = desk.sourceOf(preamp.channel());
+		if (!source.isPatched())
+		{
+			return List.of();
+		}
+		List<Change> changes = new ArrayList<>(2);
+		if (preamp.gain() != null)
+		{
+			changes.add(Change.of(source.address("g"), WingValue.of(preamp.gain().floatValue()), "gain",
+				"dB"));
+		}
+		if (preamp.phantom() != null)
+		{
+			changes.add(Change.of(source.address("vph"), WingValue.of(preamp.phantom() ? 1 : 0), "48V", ""));
+		}
+		return changes;
 	}
 
 	private String plan(PreampSetting preamp)
@@ -178,13 +200,6 @@ public class PreampTools
 		{
 			throw new ToolCallException("Channel " + preamp.channel()
 				+ " has neither a gain nor a phantom setting; there is nothing to do for it.");
-		}
-		if (preamp.gain() != null && (preamp.gain() < LOWEST_GAIN || preamp.gain() > HIGHEST_GAIN))
-		{
-			throw new ToolCallException(String.format(Locale.ROOT,
-				"Gain %.1f dB is out of range for channel %d; WING preamps run %.1f to %.1f dB. "
-					+ "The console silently clamps out-of-range values, so this is refused rather than sent.",
-				preamp.gain(), preamp.channel(), LOWEST_GAIN, HIGHEST_GAIN));
 		}
 	}
 }

@@ -35,12 +35,6 @@ public class SendTools
 
 	private static final int LAST_BUS = 16;
 
-	private static final double SILENT_DB = -144.0;
-
-	private static final double LOUDEST_DB = 10.0;
-
-	private static final List<String> MODES = List.of("PRE", "POST", "GRP");
-
 	private final Desk desk;
 
 	@Inject
@@ -73,6 +67,12 @@ public class SendTools
 				+ "[{\"channel\":1,\"bus\":3,\"levelDb\":-8,\"on\":true,\"mode\":\"PRE\"}]");
 		}
 		sends.forEach(SendTools::validate);
+
+		// Check the whole call against the console before sending any of it.
+		if (!Boolean.TRUE.equals(dryRun))
+		{
+			desk.check(sends.stream().flatMap(setting -> changesFor(setting).stream()).toList());
+		}
 
 		List<String> report = new ArrayList<>(sends.size());
 		for (SendSetting send : sends)
@@ -174,21 +174,6 @@ public class SendTools
 		{
 			throw new ToolCallException("Channel " + send.channel() + " to bus " + send.bus()
 				+ " has nothing to set.");
-		}
-		if (send.levelDb() != null && (send.levelDb() < SILENT_DB || send.levelDb() > LOUDEST_DB))
-		{
-			throw new ToolCallException(String.format(Locale.ROOT,
-				"Send level %.1f dB is out of range for channel %d; it runs %.1f to %.1f dB. The console "
-					+ "silently clamps out-of-range values, so this is refused rather than sent.",
-				send.levelDb(), send.channel(), SILENT_DB, LOUDEST_DB));
-		}
-		if (send.mode() != null && !MODES.contains(send.mode().toUpperCase(Locale.ROOT)))
-		{
-			throw new ToolCallException("\"" + send.mode() + "\" is not a send mode; use PRE, POST or GRP.");
-		}
-		if (send.pan() != null && (send.pan() < -100 || send.pan() > 100))
-		{
-			throw new ToolCallException("Pan runs -100 to +100, not " + send.pan() + ".");
 		}
 	}
 
