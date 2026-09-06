@@ -38,10 +38,59 @@ editing the file:
 java -Dwing.ip=192.168.1.10 -jar target/quarkus-app/quarkus-run.jar
 ```
 
+## Use it from Claude Desktop
+
+Build the jar first — Desktop runs the packaged application, not the sources:
+
+```
+./mvnw package
+```
+
+Then add the server to `claude_desktop_config.json`. On macOS that is
+`~/Library/Application Support/Claude/claude_desktop_config.json`; on Windows,
+`%APPDATA%\Claude\claude_desktop_config.json`. Create the file if it is not there, and merge with
+whatever `mcpServers` it already has rather than replacing them:
+
+```json
+{
+  "mcpServers": {
+    "wing": {
+      "command": "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/java",
+      "args": [
+        "-Dwing.ip=192.168.178.84",
+        "-jar",
+        "/Users/markus/git/wing-mcp/target/quarkus-app/quarkus-run.jar"
+      ]
+    }
+  }
+}
+```
+
+Then quit Claude Desktop completely and reopen it — it only reads this file at startup, and closing
+the window is not enough.
+
+Three things that catch people out:
+
+- **Use an absolute path to `java`.** A desktop app is not launched from your shell, so it does not
+  have your `PATH`: `"command": "java"` fails, and so does anything behind a version-manager shim
+  (jenv, sdkman, asdf). `/usr/libexec/java_home -v 25` prints the right JDK home on macOS; append
+  `/bin/java`.
+- **Both paths must be absolute**, the jar included. There is no working directory to be relative to.
+- **`-Dwing.ip` goes before `-jar`.** Anything after the jar is an argument to the application, not to
+  the JVM. Setting it here means you can point at a different console without rebuilding.
+
+Check it worked by asking Claude to *"read me the input list"*. If the server does not appear, the
+logs are in `~/Library/Logs/Claude/` (`mcp.log` and `mcp-server-wing.log`); a failure to start shows
+up there rather than in the app.
+
+Claude Desktop supports both the confirmation prompts and the progress reporting this server sends,
+so a write to a main output will ask you before it happens.
+
 ## Use it from Claude Code
 
 ```
-claude mcp add wing -- java -jar /Users/markus/git/wing-mcp/target/quarkus-app/quarkus-run.jar
+claude mcp add wing -- /Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/java \
+  -Dwing.ip=192.168.178.84 -jar /Users/markus/git/wing-mcp/target/quarkus-app/quarkus-run.jar
 ```
 
 Then ask for what you want:
