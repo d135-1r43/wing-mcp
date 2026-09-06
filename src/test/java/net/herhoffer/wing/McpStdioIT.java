@@ -2,6 +2,7 @@ package net.herhoffer.wing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -70,6 +71,27 @@ class McpStdioIT
 			assertEquals(List.of("label_channels", "read_channels", "read_sends", "set_compressor",
 				"set_eq", "set_filters", "set_patch", "set_preamp", "set_sends", "wing_get", "wing_set"),
 				names);
+		}).thenAssertResults();
+	}
+
+	@Test
+	@DisplayName("a client is told which tools are safe, and what the desk's rules are")
+	void advertisesHintsAndInstructions()
+	{
+		client.when().toolsList(page -> {
+			for (var tool : page.tools())
+			{
+				var hints = tool.annotations()
+					.orElseThrow(() -> new AssertionError(tool.name() + " has no annotations"));
+				assertNotNull(hints.title(), tool.name() + " has no title");
+				assertEquals(tool.name().startsWith("read_") || tool.name().equals("wing_get"),
+					hints.readOnlyHint(), tool.name() + " is misreported as read-only or not");
+				// Everything here sets a value; nothing deletes, and repeating
+				// a call changes nothing
+				// further. The defaults would claim otherwise.
+				assertFalse(hints.destructiveHint(), tool.name() + " is not destructive");
+				assertTrue(hints.idempotentHint(), tool.name() + " is idempotent");
+			}
 		}).thenAssertResults();
 	}
 

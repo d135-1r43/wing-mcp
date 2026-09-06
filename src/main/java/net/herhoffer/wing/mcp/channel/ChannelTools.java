@@ -13,6 +13,7 @@ import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -50,7 +51,7 @@ public class ChannelTools
 		this.desk = desk;
 	}
 
-	@Tool(name = "label_channels", description = """
+	@Tool(name = "label_channels", annotations = @Annotations(title = "Label channels", destructiveHint = false, idempotentHint = true), description = """
 		Name and colour a list of input channels on the Behringer WING — the labelling pass of a \
 		changeover. Takes the whole list at once: "channels 1-8 are Kick, Snare, HiHat, Tom 1, Tom 2, \
 		OH L, OH R, Bass".
@@ -93,7 +94,7 @@ public class ChannelTools
 		return String.join("\n", report);
 	}
 
-	@Tool(name = "read_channels", description = """
+	@Tool(name = "read_channels", annotations = @Annotations(title = "Read the input list", readOnlyHint = true, destructiveHint = false, idempotentHint = true), description = """
 		Read what is actually on the Behringer WING's input channels: what is patched, what each strip \
 		is called and coloured, where its fader sits, its preamp gain and 48V, and whether it is muted.
 

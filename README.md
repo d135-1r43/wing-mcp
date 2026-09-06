@@ -139,6 +139,18 @@ Synonyms that also work: violet/lavender (3), turquoise (4), yellow-green (6), c
 bright blue (2), dark yellow (13), light blue (14), dark orange (15), light green (16),
 pale pink (17).
 
+## What a client is told
+
+At `initialize` the server sends a title, a description and **instructions** — the rules that hold for
+the whole desk, rather than being repeated in every tool description: reading is safe, writing is
+heard by an audience, labels come from the patched source, 48V damages ribbon mics, and nothing
+persists without pressing SAVE on the console.
+
+Every tool also carries MCP annotations, so a client knows what it is calling before it calls it:
+`read_channels`, `read_sends` and `wing_get` are marked read-only; every write is marked
+non-destructive and idempotent, because they all set a parameter to a stated value — nothing is
+deleted, and calling one twice changes nothing further.
+
 ## Tools
 
 | Tool | What it does |

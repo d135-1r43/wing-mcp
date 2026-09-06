@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -40,7 +41,7 @@ public class PatchTools
 		this.desk = desk;
 	}
 
-	@Tool(name = "set_patch", description = """
+	@Tool(name = "set_patch", annotations = @Annotations(title = "Patch channels to inputs", destructiveHint = false, idempotentHint = true), description = """
 		Patch channels to inputs — "channels 1-8 come from stage box A, 9-16 local".
 
 		Groups are LCL (the console's own sockets), A, B and C (AES50 stage boxes), SC \

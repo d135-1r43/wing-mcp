@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,7 +44,7 @@ public class SendTools
 		this.desk = desk;
 	}
 
-	@Tool(name = "set_sends", description = """
+	@Tool(name = "set_sends", annotations = @Annotations(title = "Set monitor sends", destructiveHint = false, idempotentHint = true), description = """
 		Set how much of each channel goes to a bus — "give the drummer kick, snare and a little \
 		overheads in wedge 3".
 
@@ -95,7 +96,7 @@ public class SendTools
 		return String.join("\n", report);
 	}
 
-	@Tool(name = "read_sends", description = """
+	@Tool(name = "read_sends", annotations = @Annotations(title = "Read a monitor mix", readOnlyHint = true, destructiveHint = false, idempotentHint = true), description = """
 		Read what is going into a bus — "what is in wedge 3?".
 
 		Lists every named channel whose send to that bus is enabled, with its level and mode, so a \

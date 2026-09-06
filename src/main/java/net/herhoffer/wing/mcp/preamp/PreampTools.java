@@ -11,6 +11,7 @@ import java.util.Locale;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -46,7 +47,7 @@ public class PreampTools
 		this.desk = desk;
 	}
 
-	@Tool(name = "set_preamp", description = """
+	@Tool(name = "set_preamp", annotations = @Annotations(title = "Set preamp gain and 48V", destructiveHint = false, idempotentHint = true), description = """
 		Set preamp gain and 48V phantom power on the Behringer WING's inputs, for a list of channels \
 		at once — the part of a changeover that actually takes time.
 

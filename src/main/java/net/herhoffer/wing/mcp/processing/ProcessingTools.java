@@ -16,6 +16,7 @@ import net.herhoffer.wing.schema.ParameterDescription;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,7 +59,7 @@ public class ProcessingTools
 		this.desk = desk;
 	}
 
-	@Tool(name = "set_filters", description = """
+	@Tool(name = "set_filters", annotations = @Annotations(title = "Set low and high cut", destructiveHint = false, idempotentHint = true), description = """
 		Set the low-cut and high-cut filters on a list of channels — "high-pass everything except kick \
 		and bass at 80".
 
@@ -81,7 +82,7 @@ public class ProcessingTools
 		return run(filters, ProcessingTools::changesFor, FilterSetting::channel, dryRun);
 	}
 
-	@Tool(name = "set_eq", description = """
+	@Tool(name = "set_eq", annotations = @Annotations(title = "Set the EQ", destructiveHint = false, idempotentHint = true), description = """
 		Set the six-band parametric EQ on a list of channels — a starting curve, not a mix.
 
 		Bands are named low, 1, 2, 3, 4 and high. Each takes a gain in dB (-15 to +15), a frequency in \
@@ -105,7 +106,7 @@ public class ProcessingTools
 		return run(eqs, ProcessingTools::changesFor, EqSetting::channel, dryRun);
 	}
 
-	@Tool(name = "set_compressor", description = """
+	@Tool(name = "set_compressor", annotations = @Annotations(title = "Set the compressor", destructiveHint = false, idempotentHint = true), description = """
 		Set the compressor on a list of channels — threshold, ratio, attack, release, makeup gain and \
 		which emulation to use.
 

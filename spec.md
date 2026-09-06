@@ -137,6 +137,8 @@ Confirmation required (MCP elicitation or two-step confirm arg): writes to `/mai
 
 ## 6. Tool design rules
 - `@ToolArg` descriptions carry explicit value ranges, units, and examples (primary lever for LLM reliability).
+- Every tool carries MCP annotations: a title, `readOnlyHint` for the read tools, and `destructiveHint=false` / `idempotentHint=true` for the writes. The defaults are the opposite and would overstate the risk — these tools set parameters, they do not delete anything, and repeating a call changes nothing further.
+- Rules that hold for the whole console live in `quarkus.mcp.server.server-info.instructions`, sent to every client at `initialize`, rather than being repeated in each tool description.
 - Few, capable tools over many micro-tools.
 - Every tool description states hard limitations where relevant (e.g. "cannot create scenes on the console").
 - Errors returned as structured, actionable messages (address, sent value, allowed range).

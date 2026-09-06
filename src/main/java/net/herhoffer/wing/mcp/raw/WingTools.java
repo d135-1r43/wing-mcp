@@ -10,6 +10,7 @@ import net.herhoffer.wing.transport.WingTimeoutException;
 import net.herhoffer.wing.transport.WingValue;
 
 import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -49,7 +50,7 @@ public class WingTools
 		this.wing = wing;
 	}
 
-	@Tool(name = "wing_get", description = """
+	@Tool(name = "wing_get", annotations = @Annotations(title = "Read one parameter", readOnlyHint = true, destructiveHint = false, idempotentHint = true), description = """
 		Read one parameter from the Behringer WING console.
 
 		Addresses are paths into the console's parameter tree, for example /ch/1/name (channel 1 name), \
@@ -74,7 +75,7 @@ public class WingTools
 			.orElse("%s = %s".formatted(reading.address(), reading.text()));
 	}
 
-	@Tool(name = "wing_set", description = """
+	@Tool(name = "wing_set", annotations = @Annotations(title = "Write one parameter", destructiveHint = false, idempotentHint = true), description = """
 		Write one parameter to the Behringer WING console, then read it back to confirm it landed.
 
 		The value is sent as text and the console converts it: "-10.5" for a fader in dB, "0" or "1" \
