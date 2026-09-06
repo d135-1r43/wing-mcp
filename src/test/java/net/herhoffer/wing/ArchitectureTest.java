@@ -76,9 +76,9 @@ class ArchitectureTest
 	@DisplayName("a capability package never depends on a sibling")
 	void capabilitiesDoNotDependOnEachOther()
 	{
-		for (String capability : List.of("channel", "preamp", "processing", "send", "patch", "raw"))
+		for (String capability : List.of("channel", "preamp", "processing", "send", "patch", "mutegroup", "raw"))
 		{
-			String[] siblings = List.of("channel", "preamp", "processing", "send", "patch", "raw").stream()
+			String[] siblings = List.of("channel", "preamp", "processing", "send", "patch", "mutegroup", "raw").stream()
 				.filter(other -> !other.equals(capability))
 				.map(other -> "net.herhoffer.wing.mcp." + other + "..").toArray(String[]::new);
 

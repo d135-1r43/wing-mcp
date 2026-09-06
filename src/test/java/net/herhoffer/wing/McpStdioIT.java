@@ -69,9 +69,9 @@ class McpStdioIT
 	{
 		client.when().toolsList(page -> {
 			List<String> names = page.tools().stream().map(tool -> tool.name()).sorted().toList();
-			assertEquals(List.of("label_channels", "read_channels", "read_sends", "set_compressor",
-				"set_eq", "set_filters", "set_patch", "set_preamp", "set_sends", "wing_get", "wing_set"),
-				names);
+			assertEquals(List.of("label_channels", "mute_group", "read_channels", "read_mute_groups",
+				"read_sends", "set_compressor", "set_eq", "set_filters", "set_mute_groups", "set_patch",
+				"set_preamp", "set_sends", "wing_get", "wing_set"), names);
 		}).thenAssertResults();
 	}
 

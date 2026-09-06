@@ -155,6 +155,15 @@ The `?` description also gives the **wire type**: `int` means send an OSC int, `
 float, `list` means send a string. Sending the wrong type is silently ignored, which looks exactly
 like a lost write.
 
+### Some things are not where the parameter tree suggests
+
+Mute group membership is not under `/mgrp` and is not a channel parameter — it is written in the
+channel's `tags` string as `#M1` (C21). The parameter tree said membership was unreachable and that
+was wrong; what found it was assigning a channel on the surface and reading back what changed.
+
+When something looks unreachable, do that before concluding it is: change it by hand on the desk, then
+diff. It costs one message and it has been right where the tree was not.
+
 ### Confirm on what the surface shows
 
 Read back the `$`-prefixed mirrors — `/ch/N/$name`, `$col`, `$icon` — never the writable field. They

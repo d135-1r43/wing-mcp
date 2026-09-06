@@ -105,6 +105,8 @@ Then ask for what you want:
 > give the drummer his kit and the bass in wedge 3, pre-fader
 > what's in wedge 3?
 > channels 1-8 come from stage box A
+> mute group 1 is the band, channels 1 to 8
+> mute the band
 
 ## Starting points, not mixes
 
@@ -121,6 +123,19 @@ Two things the console does that the reports reflect:
   release; `LA`, being an optical compressor, has none of them and the console stops answering for
   them entirely. `set_compressor` sets the model first, asks what it now offers, and reports what it
   could not set instead of hanging on a parameter that no longer exists.
+
+## Mute groups live in the tag field
+
+A channel has no mute-group parameter and `/mgrp/N` holds only a name and a mute state. Membership is
+written in the channel's **tags**: `#M1`, or `#M2,#M3` for several. Nothing in the manual says so — it
+describes tags as being "for grouping and filtering" — and it was found by assigning a channel on the
+console and reading back what changed.
+
+That field is shared with any other tags an operator writes, so `set_mute_groups` edits only the
+`#Mn` entries and leaves the rest alone.
+
+DCA membership is a different matter: no channel carries a DCA tag and the DCA node has no member
+list, so assigning DCAs looks like a surface-only job.
 
 ## Icons
 
@@ -234,6 +249,9 @@ progress: channel 2 of 12 (2/12)
 | `set_sends` | Sets what each channel sends to a bus — a monitor wedge or an effect. Level, on, PRE/POST, pan. |
 | `read_sends` | Reads a bus back: which named channels are in it, at what level and mode. Read-only. |
 | `set_patch` | Patches channels to inputs — local sockets, AES50 stage boxes, StageConnect, or OFF. Writes the group before the socket. |
+| `set_mute_groups` | Names the eight mute groups and chooses who is in them. Membership lives in each channel's tag field, so other tags on a channel are preserved. |
+| `mute_group` | Mutes or unmutes a group by number or by name — "mute the band". |
+| `read_mute_groups` | Which groups exist, who is in them, and which are muted. Read-only. |
 | `read_channels` | Reads the input list back: what is patched, what each strip shows, colour, fader, gain, 48V, mute. Lists the named channels by default, since a WING patches every channel out of the box. Read-only. |
 | `label_channels` | Names and colours a whole channel list in one call, colours by name. Writes to each channel's patched *source* — what the strip actually shows — verifies against the console's own `$name`, and resends anything a lost datagram ate. `dryRun` shows the plan without touching the desk. |
 

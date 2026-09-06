@@ -44,6 +44,8 @@ The server configures the **live console**. Saving and recalling setups is the c
 | C12 | The surface strip shows the **source**, not the channel, while `/ch/N/clink` is 1 (the default). `/ch/N/{$name,$col,$icon}` are read-only and reflect what the strip actually renders; `/ch/N/{name,col,icon}` are per-channel overrides that stay invisible while linked | Confirm channel appearance on `$name`, never on `name` |
 | C13 | Building a channel list therefore means writing `/io/in/<grp>/<n>/{name,col,icon}`, with `<grp>`/`<n>` read from `/ch/N/in/conn/{grp,in}` | `set_channel` edits the source by default; `/ch/N/name` only on an explicit override request |
 | C15 | In a `,sfi` reply the third element is a **zero-based ordinal within the parameter's range**, not the value: socket 1 of `/ch/N/in/conn/in` reports 0, colour 1 reports 0, while `mute` and `icon` (ranges from 0) happen to agree. The display text carries the real value | `OscWingClient` derives ints from the display text; trusting the wire int silently addressed `/io/in/LCL/0` |
+| C21 | Mute group **membership** is not under `/mgrp` and not a channel parameter: it is written in the channel's `tags` string as `#M1`, comma-separated for several (`#M2,#M3`). The manual only ever calls tags "console or user defined tags for grouping and filtering" and never connects them to mute groups. Found by assigning a channel on the surface and reading back what changed | `set_mute_groups` edits only the `#Mn` entries and preserves whatever else shares that field |
+| C22 | DCA membership was **not** found anywhere: no channel carries a DCA tag and `/dca/N` exposes only name, colour, icon, led, mute, fader, solo and monitor | Treat DCA assignment as surface-only until proven otherwise |
 | C19 | A node's parameters depend on what is loaded into it: `/ch/N/dyn` exposes `thr`, `ratio`, `att`, `rel` under a `COMP` model and **none of them** under `LA`. The console does not error for a missing parameter — it simply never answers | Set the model first, then ask the node what it has (`,s ?`) before writing. A timeout is not always a network problem |
 | C20 | The `?` description gives the **wire type**: `int` means an OSC int, `lin`/`log` mean a float, `list` means a string. Writing the wrong type is silently ignored — attack and release, described as `lin`/`log`, would not move when sent as ints | Take the type from the description, not from how the value reads |
 | C18 | Preamp gain is **stepped as well as clamped**, and the grid differs per input type. A Compact's local preamps step 2.5 dB over -2.5..45.0: asking 18.5 gives 17.5, asking 12 gives 12.5, asking 60 gives 45.0 | Read-back must distinguish "the console snapped it" from "the write was lost" — three retries then report the value it settled on |
@@ -119,7 +121,7 @@ All validate against schema cache, support `dry_run` (returns OSC messages witho
 | `set_preamp` | SD16/local gain, phantom, mode via `/io/in/<grp>/<n>/...` |
 | `set_bus_send` | `/ch/N/send/M/{on,lvl,mode,pre}` |
 | `set_output` | `/io/out/<grp>/<n>/{grp,in}` output patching |
-| `mute_group` | Mute group state |
+| `set_mute_groups` / `mute_group` / `read_mute_groups` | **Built.** Names and membership (via channel tags, C21), mute by number or name, and a read-back of who is in what and what is currently muted |
 | `recall_scene` | Set `$actionidx`, then `$action GO`; also `next`/`prev`/`go_tag` variants |
 | `discover_console` | `WING?` broadcast; returns ip/name/model/serial/fw |
 
