@@ -19,7 +19,7 @@
         <!-- The stdio integration test needs no hardware: it drives the packaged app against a fake
              console on loopback, which is the only test that exercises what an MCP client really gets. -->
         <skipITs>false</skipITs>
-        <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <surefire-plugin.version>3.7.0</surefire-plugin.version>
     </properties>
 
     <dependencyManagement>
