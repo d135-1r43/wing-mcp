@@ -4,7 +4,7 @@
   "display_name": "wing-mcp",
   "version": "0.0.0",
   "description": "Set up a Behringer WING Compact from a band's rider, before the show.",
-  "long_description": "Patches, names and colours channels, and sets preamps, filters, EQ, compression, monitor sends and mute groups on a WING Compact over the network. For preparing a desk, not for mixing a show: changes take effect immediately, so keep the PA muted or off. Not affiliated with or endorsed by Behringer or Music Tribe.",
+  "long_description": "Patches, names and colours channels, and sets preamps, filters, EQ, compression, monitor sends and mute groups on a WING Compact over the network. For preparing a desk, not for mixing a show: changes take effect immediately, so keep the PA muted or off. Runs on Macs with Apple silicon and on Windows. Not affiliated with or endorsed by Behringer or Music Tribe.",
   "author": { "name": "Markus Herhoffer", "url": "https://github.com/d135-1r43" },
   "homepage": "https://d135-1r43.github.io/wing-mcp/",
   "repository": { "type": "git", "url": "https://github.com/d135-1r43/wing-mcp.git" },

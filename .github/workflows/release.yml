@@ -23,9 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # no Intel Mac: there is no current GraalVM for it, so those use the jar
         include:
           - { target: macos-arm64, os: macos-15 }
-          - { target: macos-x64, os: macos-15-intel }
           - { target: windows-x64, os: windows-2025, exe: .exe }
           # the older Ubuntu keeps the binaries usable on older distributions
           - { target: linux-x64, os: ubuntu-22.04 }
@@ -38,7 +38,7 @@ jobs:
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '25'
-          distribution: graalvm-community
+          distribution: mandrel
           cache: maven
       # verify runs the stdio integration test against the executable itself, not the jar
       - name: Build and test the executable
@@ -64,6 +64,33 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  jar:
+    name: Jar for any system with Java 21
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build
+        run: >
+          ./mvnw -B package -Dquarkus.package.jar.type=uber-jar
+          -Dquarkus.package.output-name=wing-mcp
+          "-Dquarkus.application.version=${VERSION#v}"
+      - name: Start it
+        run: |
+          mkdir dist && cp target/wing-mcp-runner.jar "dist/wing-mcp-${VERSION#v}.jar"
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          { echo "$init"; sleep 5; } | java -Dwing.ip=127.0.0.1 -jar dist/*.jar | tee reply.json
+          jq -e --arg v "${VERSION#v}" '.result.serverInfo.version == $v' reply.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jar
+          path: dist/*
+          if-no-files-found: error
+
   extension:
     name: Claude Desktop extension
     needs: native
@@ -76,14 +103,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: in
-      # an extension can tell operating systems apart but not processors, so both Macs share one file
       - name: Assemble
         run: |
           mkdir -p bundle/server out
           tar xzf in/macos-arm64/*.tar.gz -C in/macos-arm64
-          tar xzf in/macos-x64/*.tar.gz -C in/macos-x64
           unzip -q in/windows-x64/*.zip -d in/windows-x64
-          lipo -create in/macos-arm64/*/wing-mcp in/macos-x64/*/wing-mcp -output bundle/server/wing-mcp
+          cp in/macos-arm64/*/wing-mcp bundle/server/
           codesign --force --sign - bundle/server/wing-mcp
           chmod +x bundle/server/wing-mcp
           cp in/windows-x64/*/wing-mcp.exe bundle/server/
@@ -96,7 +121,6 @@ jobs:
         run: |
           mkdir check && unzip -q out/*.mcpb -d check
           test -x check/server/wing-mcp
-          lipo -archs check/server/wing-mcp
           codesign --verify check/server/wing-mcp
           init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
           { echo "$init"; sleep 3; } | check/server/wing-mcp -Dwing.ip=127.0.0.1 | tee reply.json
@@ -110,7 +134,7 @@ jobs:
   release:
     name: Draft release
     if: github.ref_type == 'tag'
-    needs: [ native, extension ]
+    needs: [ native, jar, extension ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
