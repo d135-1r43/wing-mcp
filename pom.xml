@@ -6,6 +6,16 @@
     <version>1.0.0-SNAPSHOT</version>
     <packaging>quarkus</packaging>
 
+    <name>wing-mcp</name>
+    <description>MCP server for preparing a Behringer WING Compact from a rider or input list</description>
+    <url>https://github.com/d135-1r43/wing-mcp</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/license/mit</url>
+        </license>
+    </licenses>
+
     <properties>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <archunit.version>1.5.1</archunit.version>
