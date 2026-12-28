@@ -175,9 +175,13 @@ button.btn[aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
 .install{background:var(--hot);padding:clamp(3rem,6vw,5.4rem) var(--edge);display:grid;grid-template-columns:36% minmax(0,1fr);gap:2rem}
 .install h2+p{margin-top:1.1rem;max-width:25rem}
 .install pre{background:var(--ink);color:var(--white);padding:1.4rem 1.6rem;border-radius:18px;overflow-x:auto;font:1rem/1.7 ui-monospace,Menlo,Consolas,monospace;margin:0}
-.install div p{margin-top:1.1rem;max-width:44rem}.install p code{font:.9em ui-monospace,Menlo,Consolas,monospace}
+.install .ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem}.ways>p{grid-column:1/-1;max-width:46rem}
+.way{background:var(--white);border:3px solid var(--ink);border-radius:12px;padding:1.3rem 1.4rem 1.4rem;display:flex;flex-direction:column;align-items:flex-start;gap:.8rem}
+.way pre{align-self:stretch;margin-top:auto;padding:.9rem 1rem;border-radius:8px;font-size:.88rem}
+.get{margin-top:auto;background:var(--ink);color:var(--white);font-weight:700;font-size:1.15rem;text-decoration:none;border-radius:99px;padding:.85rem 1.5rem}.get:hover{background:var(--plum)}
+.fine{font-size:1rem;color:var(--soft)}.install p code{font:.9em ui-monospace,Menlo,Consolas,monospace}
 footer{padding:1.8rem var(--edge) 2.6rem;color:var(--soft);font-size:1rem}footer p{max-width:50rem}footer p+p{margin-top:.4rem}
-@media(max-width:1080px){.sets,.care ul{grid-template-columns:repeat(2,minmax(0,1fr))}.care .risk{grid-column:auto}.acts a:not(.go){display:none}.play{grid-template-columns:minmax(0,1fr)}.chat{height:31rem;min-height:0}
+@media(max-width:1080px){.install,.install .ways{grid-template-columns:minmax(0,1fr)}.sets,.care ul{grid-template-columns:repeat(2,minmax(0,1fr))}.care .risk{grid-column:auto}.acts a:not(.go){display:none}.play{grid-template-columns:minmax(0,1fr)}.chat{height:31rem;min-height:0}
 .run{grid-template-columns:1fr;gap:1.7rem}.run::before{left:1.45rem;right:auto;top:1rem;bottom:3rem;width:6px;height:auto}.run li{padding-left:4.4rem}.run b{position:absolute;left:0;top:0}}
 @media(max-width:760px){
 .acts a:not(.go){display:inline}
@@ -271,13 +275,20 @@ footer{padding:1.8rem var(--edge) 2.6rem;color:var(--soft);font-size:1rem}footer
 </section>
 
 <section class="install" id="install">
-  <div><h2>Install wing-mcp</h2><p>You need Java 21 or newer and your console's IP address. These commands build the server and add it to Claude Code.</p></div>
-  <div><pre tabindex="0"><code>git clone https://github.com/d135-1r43/wing-mcp.git
-cd wing-mcp
-./mvnw package
-claude mcp add wing -- java -Dwing.ip=192.168.1.10 \
-  -jar "$PWD/target/quarkus-app/quarkus-run.jar"</code></pre>
-  <p>Replace <code>192.168.1.10</code> with your console's address. Then ask “read me the input list”, which changes nothing on the desk. For Claude Desktop, follow the <a href="https://github.com/d135-1r43/wing-mcp#claude-desktop">setup in the README</a>.</p></div>
+  <div><h2>Install wing-mcp</h2><p>You need your console's IP address. The downloads don't need Java.</p></div>
+  <div class="ways">
+    <div class="way"><h3>Claude Desktop</h3>
+      <p>Download the <code>.mcpb</code> file. In Claude Desktop, open Settings, Extensions, Advanced settings, then choose Install Extension. Enter your console's address when it asks.</p>
+      <a class="get" href="https://github.com/d135-1r43/wing-mcp/releases/latest">Download the extension</a>
+      <p class="fine">For Windows and Macs with Apple silicon.</p></div>
+    <div class="way"><h3>Claude Code</h3>
+      <p>Download and unpack the archive for macOS, Windows or Linux, then add it with your console's address:</p>
+      <pre tabindex="0"><code>claude mcp add wing -- \
+  /path/to/wing-mcp \
+  -Dwing.ip=192.168.1.10</code></pre>
+      <p class="fine">On an Intel Mac, use the <a href="https://github.com/d135-1r43/wing-mcp#with-java">jar with Java 21</a>.</p></div>
+    <p>Then ask “read me the input list”, which changes nothing on the desk. The files aren't signed with a paid certificate, so your system may warn you. The <a href="https://github.com/d135-1r43/wing-mcp#quick-start">README</a> explains what to do.</p>
+  </div>
 </section>
 </main>
 <footer>
