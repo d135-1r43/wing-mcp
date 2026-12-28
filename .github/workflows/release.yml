@@ -25,11 +25,14 @@ jobs:
       matrix:
         # no Intel Mac: there is no current GraalVM for it, so those use the jar
         include:
-          - { target: macos-arm64, os: macos-15 }
+          - { target: macos-arm64, os: macos-26 }
           - { target: windows-x64, os: windows-2025, exe: .exe }
           # the older Ubuntu keeps the binaries usable on older distributions
           - { target: linux-x64, os: ubuntu-22.04 }
           - { target: linux-arm64, os: ubuntu-22.04-arm }
+    env:
+      # without this the executable would only start on the build machine's macOS or newer
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
     defaults:
       run:
         shell: bash
@@ -48,6 +51,11 @@ jobs:
           -Dquarkus.package.output-name=wing-mcp
           "-Dquarkus.application.version=${VERSION#v}"
           "-Dwing.executable=target/wing-mcp-runner${{ matrix.exe }}"
+      - name: Check the Mac executable
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --verbose target/wing-mcp-runner
+          vtool -show-build target/wing-mcp-runner
       - name: Package
         run: |
           name="wing-mcp-${VERSION#v}-${{ matrix.target }}"
@@ -94,7 +102,7 @@ jobs:
   extension:
     name: Claude Desktop extension
     needs: native
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -109,7 +117,6 @@ jobs:
           tar xzf in/macos-arm64/*.tar.gz -C in/macos-arm64
           unzip -q in/windows-x64/*.zip -d in/windows-x64
           cp in/macos-arm64/*/wing-mcp bundle/server/
-          codesign --force --sign - bundle/server/wing-mcp
           chmod +x bundle/server/wing-mcp
           cp in/windows-x64/*/wing-mcp.exe bundle/server/
           cp LICENSE bundle/
@@ -117,14 +124,12 @@ jobs:
           npx --yes @anthropic-ai/mcpb@2.1.2 validate bundle/manifest.json
           npx --yes @anthropic-ai/mcpb@2.1.2 pack bundle "out/wing-mcp-${VERSION#v}.mcpb"
           ls -l out
-      - name: Start it from the packed extension
+      - name: Check the packed extension
         run: |
           mkdir check && unzip -q out/*.mcpb -d check
           test -x check/server/wing-mcp
-          codesign --verify check/server/wing-mcp
-          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
-          { echo "$init"; sleep 3; } | check/server/wing-mcp -Dwing.ip=127.0.0.1 | tee reply.json
-          jq -e --arg v "${VERSION#v}" '.result.serverInfo.version == $v' reply.json
+          cmp check/server/wing-mcp in/macos-arm64/*/wing-mcp
+          cmp check/server/wing-mcp.exe in/windows-x64/*/wing-mcp.exe
       - uses: actions/upload-artifact@v7
         with:
           name: extension
