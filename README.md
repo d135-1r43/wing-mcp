@@ -188,7 +188,7 @@ building:
 
 | Property | Default | Meaning |
 |----------|---------|---------|
-| `wing.ip` | an example address | Your console's IP address. Always set this |
+| `wing.ip` | none | Your console's IP address. The server does not start without it |
 | `wing.osc.port` | `2223` | Fixed by the console's protocol |
 | `wing.timeout` | `PT0.5S` | How long to wait for each attempt |
 | `wing.attempts` | `2` | Attempts per request |
