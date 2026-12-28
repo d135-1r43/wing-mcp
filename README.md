@@ -42,53 +42,59 @@ You can also skip the rider and describe what you want:
 
 ## Quick start
 
-You need:
+You need a Behringer WING Compact with a static IP address or a DHCP reservation, and an MCP client
+such as Claude Desktop or Claude Code. wing-mcp has been tested on a WING Compact only. Other WING
+models are untested.
 
-- a Behringer WING Compact with a static IP address or a DHCP reservation
-- Java 21 or newer
-- an MCP client, such as Claude Code or Claude Desktop
-
-wing-mcp has been tested on a WING Compact only. Other WING models are untested.
-
-Build it. No console is needed for this step:
-
-```
-git clone https://github.com/d135-1r43/wing-mcp.git
-cd wing-mcp
-./mvnw package
-```
-
-### Claude Code
-
-From the `wing-mcp` directory, with your console's IP address:
-
-```
-claude mcp add wing -- java -Dwing.ip=192.168.1.10 -jar "$PWD/target/quarkus-app/quarkus-run.jar"
-```
+All downloads are on the [latest release](https://github.com/d135-1r43/wing-mcp/releases/latest).
 
 ### Claude Desktop
 
-Add the server to `claude_desktop_config.json`, next to any `mcpServers` already there:
+For Windows and for Macs with Apple silicon (macOS 13 or newer). On an Intel Mac, use the
+[jar](#with-java).
 
-- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+1. Download the `.mcpb` file.
+2. In Claude Desktop, open **Settings → Extensions → Advanced settings → Install Extension** and
+   choose the file.
+3. Enter your console's IP address.
+
+### Claude Code
+
+Download the archive for your system and unpack it. Then, with the path to the `wing-mcp` file inside
+and your console's address:
+
+```
+claude mcp add wing -- /absolute/path/to/wing-mcp -Dwing.ip=192.168.1.10
+```
+
+There are builds for macOS (Apple silicon), Windows (x64) and Linux (x64 and arm64). None of them
+needs Java.
+
+The files are not signed with a paid certificate, so your system may refuse to open them at first. On
+macOS, `xattr -d com.apple.quarantine /absolute/path/to/wing-mcp` clears that for this one file.
+`SHA256SUMS` on the release lets you check what you downloaded.
+
+### With Java
+
+The `.jar` file runs on any system with Java 21 or newer, including Intel Macs:
+
+```
+claude mcp add wing -- java -Dwing.ip=192.168.1.10 -jar /absolute/path/to/wing-mcp-1.0.0.jar
+```
+
+To use it in Claude Desktop, add it to `claude_desktop_config.json`, next to any `mcpServers` already
+there, then quit Claude Desktop completely and open it again:
 
 ```json
 {
   "mcpServers": {
     "wing": {
       "command": "/absolute/path/to/java",
-      "args": [
-        "-Dwing.ip=192.168.1.10",
-        "-jar",
-        "/absolute/path/to/wing-mcp/target/quarkus-app/quarkus-run.jar"
-      ]
+      "args": ["-Dwing.ip=192.168.1.10", "-jar", "/absolute/path/to/wing-mcp-1.0.0.jar"]
     }
   }
 }
 ```
-
-Then quit Claude Desktop completely and open it again.
 
 - **Use absolute paths for both `java` and the jar.** Desktop apps do not get your shell's `PATH`, so
   plain `java` and version-manager shims (jenv, sdkman, asdf) fail. On macOS,
@@ -183,19 +189,21 @@ dark yellow (13), light blue (14), dark orange (15), light green (16), pale pink
 
 ## Configuration
 
-Set these as `-D` options before `-jar`, or in `src/main/resources/application.properties` before
-building:
+Set these as `-D` options, before `-jar` if you use the jar:
 
 | Property | Default | Meaning |
 |----------|---------|---------|
-| `wing.ip` | an example address | Your console's IP address. Always set this |
+| `wing.ip` | none | Your console's IP address. The server does not start without it |
 | `wing.osc.port` | `2223` | Fixed by the console's protocol |
 | `wing.timeout` | `PT0.5S` | How long to wait for each attempt |
 | `wing.attempts` | `2` | Attempts per request |
 
 ## Development
 
+You need Java 21 or newer. No console is needed to build or test.
+
 ```
+git clone https://github.com/d135-1r43/wing-mcp.git && cd wing-mcp
 ./mvnw verify              # everything CI runs; no console needed
 ./mvnw formatter:format    # fix formatting, which the build checks
 ./mvnw quarkus:dev         # Dev UI at http://localhost:8080/q/dev-ui
@@ -205,11 +213,13 @@ building:
 server against a fake console on loopback. Dev mode uses HTTP so the Dev UI can call the tools; the
 packaged server uses stdio only and opens no HTTP port.
 
-To call the packaged server by hand:
+`verify` leaves the server in `target/quarkus-app/quarkus-run.jar`. To call it by hand:
 
 ```
 npx @modelcontextprotocol/inspector java -Dwing.ip=192.168.1.10 -jar target/quarkus-app/quarkus-run.jar
 ```
+
+A `v*` tag builds every download and leaves a draft release.
 
 [`spec.md`](spec.md) has the design and everything learned about the console's protocol.
 [`CLAUDE.md`](CLAUDE.md) has the conventions for contributors, human or not. Issues and pull requests

@@ -1,0 +1,36 @@
+{
+  "manifest_version": "0.3",
+  "name": "wing-mcp",
+  "display_name": "wing-mcp",
+  "version": "0.0.0",
+  "description": "Set up a Behringer WING Compact from a band's rider, before the show.",
+  "long_description": "Patches, names and colours channels, and sets preamps, filters, EQ, compression, monitor sends and mute groups on a WING Compact over the network. For preparing a desk, not for mixing a show: changes take effect immediately, so keep the PA muted or off. Runs on Macs with Apple silicon and on Windows. Not affiliated with or endorsed by Behringer or Music Tribe.",
+  "author": { "name": "Markus Herhoffer", "url": "https://github.com/d135-1r43" },
+  "homepage": "https://d135-1r43.github.io/wing-mcp/",
+  "repository": { "type": "git", "url": "https://github.com/d135-1r43/wing-mcp.git" },
+  "support": "https://github.com/d135-1r43/wing-mcp/issues",
+  "license": "MIT",
+  "keywords": ["audio", "mixing console", "rider", "live sound"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/wing-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/wing-mcp",
+      "args": ["-Dwing.ip=${user_config.console_ip}"],
+      "env": {},
+      "platform_overrides": {
+        "win32": { "command": "${__dirname}/server/wing-mcp.exe" }
+      }
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "console_ip": {
+      "type": "string",
+      "title": "Console IP address",
+      "description": "The WING's address on your network, for example 192.168.1.10. Give the console a static address or a DHCP reservation.",
+      "required": true
+    }
+  },
+  "compatibility": { "platforms": ["darwin", "win32"] }
+}

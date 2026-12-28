@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import net.herhoffer.wing.transport.FakeWing;
 
@@ -42,12 +43,28 @@ class McpStdioIT
 	{
 		console = FakeWing.start();
 		client = McpAssured.newStdioClient()
-			.setCommand("java", "-Dwing.ip=127.0.0.1",
-				"-Dwing.osc.port=" + console.endpoint().getPort(),
-				"-jar", "target/quarkus-app/quarkus-run.jar")
+			.setCommand(command("-Dwing.ip=127.0.0.1",
+				"-Dwing.osc.port=" + console.endpoint().getPort()))
 			.setWorkingDirectory(Path.of(System.getProperty("user.dir")))
 			.build()
 			.connect();
+	}
+
+	/**
+	 * The packaged jar, or the native executable named by
+	 * {@code -Dwing.executable} so that a release binary passes the same test.
+	 */
+	private static String[] command(String... settings)
+	{
+		String executable = System.getProperty("wing.executable");
+		if (executable != null)
+		{
+			return Stream.concat(Stream.of(Path.of(executable).toAbsolutePath().toString()),
+				Stream.of(settings)).toArray(String[]::new);
+		}
+		return Stream.of(Stream.of("java"), Stream.of(settings),
+			Stream.of("-jar", "target/quarkus-app/quarkus-run.jar"))
+			.flatMap(part -> part).toArray(String[]::new);
 	}
 
 	@AfterEach
